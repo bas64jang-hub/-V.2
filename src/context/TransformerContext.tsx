@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, ReactNode } from 'react';
 import { Transformer, UserRole, AccountRecord, AuditLogItem, NavTab, LineCutout, UserLocation, InspectionRecord, LineCutoutRecord, QuickFieldLog, TransformerIncidentLog } from '../types';
 import { DEFAULT_TRANSFORMERS, DEFAULT_ACCOUNTS, INITIAL_AUDIT_LOGS } from '../data/defaultData';
 import { INITIAL_INSPECTIONS, DEFAULT_VISUAL_CHECKS } from '../data/defaultInspections';
@@ -96,6 +96,7 @@ interface TransformerContextType {
   transformers: Transformer[];
   selectedId: string;
   setSelectedId: (id: string) => void;
+  selectTransformer: (id: string) => void;
   selectedTransformer: Transformer | undefined;
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
@@ -133,6 +134,27 @@ interface TransformerContextType {
   quickFieldLogs: QuickFieldLog[];
   saveQuickFieldLog: (log: QuickFieldLog) => void;
   deleteQuickFieldLog: (id: string) => void;
+  approveQuickFieldLog: (
+    id: string,
+    approverName: string,
+    approverRole: string,
+    approvalNotes?: string,
+    broadcast?: boolean
+  ) => void;
+  rejectQuickFieldLog: (id: string, rejectReason: string, rejectorName?: string) => void;
+  latestPublicAlert: QuickFieldLog | null;
+  dismissPublicAlert: () => void;
+  isApprovalModalOpen: boolean;
+  setIsApprovalModalOpen: (open: boolean) => void;
+  openApprovalModal: (initialLogId?: string, initialTab?: 'pending' | 'approved' | 'rejected' | 'all') => void;
+  approvalModalInitialTab: 'pending' | 'approved' | 'rejected' | 'all';
+  pendingQuickFieldLogsCount: number;
+  rejectedQuickFieldLogsCount: number;
+  isLoginModalOpen: boolean;
+  setIsLoginModalOpen: (open: boolean) => void;
+  openLoginModal: (targetRole?: 'admin' | 'superadmin') => void;
+  closeLoginModal: () => void;
+  loginModalTargetRole: 'admin' | 'superadmin';
   userLocation: UserLocation | null;
   setUserLocation: (loc: UserLocation | null) => void;
   isLocating: boolean;
@@ -197,6 +219,9 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
   });
 
   const [selectedId, setSelectedId] = useState<string>(() => DEFAULT_TRANSFORMERS[0]?.id || 'TR41-001773');
+  const selectTransformer = (id: string) => {
+    setSelectedId(id);
+  };
   const [activeTab, setActiveTab] = useState<NavTab>('landing');
 
   // Line Cutouts State
@@ -338,16 +363,50 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     return INITIAL_QUICK_FIELD_LOGS;
   });
 
-  const saveQuickFieldLog = (log: QuickFieldLog) => {
-    setQuickFieldLogs((prev) => {
-      const updated = [log, ...prev.slice(0, 49)];
-      localStorage.setItem(QUICK_FIELD_LOGS_KEY, JSON.stringify(updated));
-      return updated;
-    });
-    saveQuickFieldLogApi(log).catch(console.warn);
-    saveQuickFieldLogToFirestore(log).catch(console.warn);
+  // Approval Modal & Public Alert State
+  const [latestPublicAlert, setLatestPublicAlert] = useState<QuickFieldLog | null>(() => {
+    const approved = INITIAL_QUICK_FIELD_LOGS.find(
+      (l) => l.approvalStatus === 'approved' && l.publicBroadcast !== false
+    );
+    return approved || null;
+  });
+  const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
+  const [approvalModalLogId, setApprovalModalLogId] = useState<string | undefined>(undefined);
+  const [approvalModalInitialTab, setApprovalModalInitialTab] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
 
-    // If this measurement applies to a transformer, update transformer data in real time
+  const openApprovalModal = (initialLogId?: string, initialTab: 'pending' | 'approved' | 'rejected' | 'all' = 'pending') => {
+    setApprovalModalLogId(initialLogId);
+    setApprovalModalInitialTab(initialTab);
+    setIsApprovalModalOpen(true);
+  };
+
+  const dismissPublicAlert = () => {
+    setLatestPublicAlert(null);
+  };
+
+  // Auth Login Modal State
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginModalTargetRole, setLoginModalTargetRole] = useState<'admin' | 'superadmin'>('admin');
+
+  const openLoginModal = (targetRole: 'admin' | 'superadmin' = 'admin') => {
+    setLoginModalTargetRole(targetRole);
+    setIsLoginModalOpen(true);
+  };
+
+  const closeLoginModal = () => {
+    setIsLoginModalOpen(false);
+  };
+
+  const pendingQuickFieldLogsCount = useMemo(() => {
+    return (quickFieldLogs || []).filter((l) => (l.approvalStatus || 'pending') === 'pending').length;
+  }, [quickFieldLogs]);
+
+  const rejectedQuickFieldLogsCount = useMemo(() => {
+    return (quickFieldLogs || []).filter((l) => l.approvalStatus === 'rejected').length;
+  }, [quickFieldLogs]);
+
+  // Apply measurements to target transformer when approved
+  const applyQuickLogToTarget = (log: QuickFieldLog) => {
     if (log.targetType === 'transformer') {
       const existing = transformers.find((t) => t.id === log.targetId);
       if (existing) {
@@ -374,9 +433,100 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     } else if (log.targetType === 'linecutout' && log.installedFuse) {
       updateLineCutout(log.targetId, { installedFuse: log.installedFuse });
     }
+  };
 
-    showToast(`บันทึกค่าตรวจวัดหน้างานสำหรับ ${log.targetId} เรียบร้อยแล้ว`, 'FIELD_LOG_SAVED', 'success');
-    addAuditLog(`บันทึกค่าพารามิเตอร์หน้างาน ${log.targetId} (${log.targetName}) โดย ${log.engineerName}`, 'success');
+  const saveQuickFieldLog = (log: QuickFieldLog) => {
+    // Security check: Only Admin or Superadmin can create pre-approved logs
+    const isAuthorizedApprover = userRole === 'admin' || userRole === 'superadmin';
+    let safeLog = { ...log };
+    if (safeLog.approvalStatus === 'approved' && !isAuthorizedApprover) {
+      safeLog.approvalStatus = 'pending';
+      safeLog.publicBroadcast = false;
+    }
+
+    setQuickFieldLogs((prev) => {
+      const idx = prev.findIndex((l) => l.id === safeLog.id);
+      let updated: QuickFieldLog[];
+      if (idx >= 0) {
+        updated = [...prev];
+        updated[idx] = safeLog;
+      } else {
+        updated = [safeLog, ...prev.slice(0, 49)];
+      }
+      localStorage.setItem(QUICK_FIELD_LOGS_KEY, JSON.stringify(updated));
+      return updated;
+    });
+    saveQuickFieldLogApi(safeLog).catch(console.warn);
+    saveQuickFieldLogToFirestore(safeLog).catch(console.warn);
+
+    // Only apply parameters to live system if log is officially approved
+    if (safeLog.approvalStatus === 'approved') {
+      applyQuickLogToTarget(safeLog);
+      if (safeLog.publicBroadcast !== false) {
+        setLatestPublicAlert(safeLog);
+      }
+      showToast(`อนุมัติและอัปเดตข้อมูล ${safeLog.targetId} เรียบร้อยแล้ว`, 'FIELD_LOG_APPROVED', 'success');
+      addAuditLog(`อนุมัติค่าพารามิเตอร์หน้างาน ${safeLog.targetId} โดย ${safeLog.approvedBy || safeLog.engineerName}`, 'success');
+    } else if (safeLog.approvalStatus === 'rejected') {
+      showToast(`ส่งกลับแก้ไขรายการ ${safeLog.targetId} เรียบร้อย`, 'FIELD_LOG_REJECTED', 'warning');
+      addAuditLog(`ส่งกลับแก้ไขค่าด่วนหน้างาน ${safeLog.targetId}: ${safeLog.approvalNotes || ''}`, 'warning');
+    } else {
+      showToast(`บันทึกค่าด่วน ${safeLog.targetId} ส่งเสนอรอผู้ดูแลระบบอนุมัติ`, 'FIELD_LOG_PENDING', 'info');
+      addAuditLog(`ส่งเสนอค่าด่วนหน้างาน ${safeLog.targetId} (${safeLog.targetName}) รอแอดมินอนุมัติ`, 'info');
+    }
+  };
+
+  const approveQuickFieldLog = (
+    id: string,
+    approverName: string,
+    approverRole?: string,
+    approvalNotes?: string,
+    broadcast: boolean = true
+  ) => {
+    if (userRole !== 'admin' && userRole !== 'superadmin') {
+      showToast('ปฏิเสธการดำเนินการ: อนุญาตเฉพาะแอดมินหรือซูเปอร์แอดมินเท่านั้นที่สามารถอนุมัติได้', 'AUTH_ERROR', 'error');
+      return;
+    }
+
+    const existing = (quickFieldLogs || []).find((l) => l.id === id);
+    if (!existing) return;
+
+    const roleTitle = userRole === 'superadmin' ? 'ซูเปอร์แอดมิน (Superadmin)' : 'ผู้ดูแลระบบ (Admin)';
+    const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const updated: QuickFieldLog = {
+      ...existing,
+      approvalStatus: 'approved',
+      approvedBy: approverName || (userRole === 'superadmin' ? 'ซูเปอร์แอดมิน กฟภ.' : 'ผู้ดูแลระบบ กฟภ.'),
+      approverRole: approverRole || roleTitle,
+      approvedAt: nowStr,
+      approvalNotes: approvalNotes || 'ตรวจสอบหลักฐานภาพถ่ายและค่ากระแสแล้ว อนุมัติโดยผู้ดูแลระบบ กฟภ.',
+      publicBroadcast: broadcast,
+      broadcastAt: broadcast ? nowStr : undefined,
+    };
+
+    saveQuickFieldLog(updated);
+  };
+
+  const rejectQuickFieldLog = (id: string, rejectReason: string, rejectorName?: string) => {
+    if (userRole !== 'admin' && userRole !== 'superadmin') {
+      showToast('ปฏิเสธการดำเนินการ: อนุญาตเฉพาะแอดมินหรือซูเปอร์แอดมินเท่านั้นที่สามารถสั่งส่งกลับแก้ไขได้', 'AUTH_ERROR', 'error');
+      return;
+    }
+
+    const existing = (quickFieldLogs || []).find((l) => l.id === id);
+    if (!existing) return;
+
+    const roleTitle = userRole === 'superadmin' ? 'ซูเปอร์แอดมิน (Superadmin)' : 'ผู้ดูแลระบบ (Admin)';
+    const updated: QuickFieldLog = {
+      ...existing,
+      approvalStatus: 'rejected',
+      approvalNotes: rejectReason,
+      approvedBy: rejectorName || (userRole === 'superadmin' ? 'ซูเปอร์แอดมิน กฟภ.' : 'ผู้ดูแลระบบ กฟภ.'),
+      approverRole: roleTitle,
+      publicBroadcast: false,
+    };
+
+    saveQuickFieldLog(updated);
   };
 
   const deleteQuickFieldLog = (id: string) => {
@@ -406,13 +556,13 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
       };
       setUserLocation(sim);
       if (!options?.silent) {
-        showToast('ตั้งพิกัดทดสอบในพื้นที่ กฟส.บ้านโฮ่ง เรียบร้อยแล้ว', 'GPS_SIM', 'info');
+        showToast('ตั้งพิกัดทดสอบในพื้นที่ กฟภ.บ้านโฮ่ง เรียบร้อยแล้ว', 'GPS_SIM', 'info');
       }
       return sim;
     }
 
     if (typeof window === 'undefined' || !navigator.geolocation) {
-      showToast('เบราว์เซอร์ไม่รองรับ GPS สลับใช้พิกัดหน้างาน กฟส.บ้านโฮ่ง', 'GPS_UNSUPPORTED', 'warning');
+      showToast('เบราว์เซอร์ไม่รองรับ GPS สลับใช้พิกัดหน้างาน กฟภ.บ้านโฮ่ง', 'GPS_UNSUPPORTED', 'warning');
       const fallback: UserLocation = {
         lat: DEMO_BAN_HONG_COORDS.lat,
         lng: DEMO_BAN_HONG_COORDS.lng,
@@ -446,7 +596,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
           setIsLocating(false);
           console.warn('Geolocation error or permission denied:', err);
           showToast(
-            'ไม่สามารถเข้าถึง GPS ได้ (สลับมาใช้พิกัดจุดติดตั้งหน้างาน กฟส.บ้านโฮ่ง อัตโนมัติ)',
+            'ไม่สามารถเข้าถึง GPS ได้ (สลับมาใช้พิกัดจุดติดตั้งหน้างาน กฟภ.บ้านโฮ่ง อัตโนมัติ)',
             'GPS_FALLBACK',
             'info'
           );
@@ -476,7 +626,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   };
 
-  // 1.8 Inspection Records State (Form ข-2 มป.11-ป.68)
+  // 1.8 Inspection Records State (แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง 19 ข้อ มาตรฐาน กฟภ.)
   const [inspections, setInspections] = useState<InspectionRecord[]>(() => {
     try {
       const stored = localStorage.getItem(INSPECTIONS_STORAGE_KEY);
@@ -513,12 +663,12 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     setSelectedInspectionId(record.id);
 
     showToast(
-      `บันทึกผลการตรวจสอบ มป.11-ป.68 หม้อแปลง ${record.transformerId} เรียบร้อยแล้ว`,
+      `บันทึกผลการตรวจสอบตามแบบฟอร์ม กฟภ. หม้อแปลง ${record.transformerId} เรียบร้อยแล้ว`,
       'INSPECTION_SAVED',
       'success'
     );
     addAuditLog(
-      `บันทึกผลตรวจ มป.11-ป.68: ${record.transformerId} (${record.overallResult.toUpperCase()})`,
+      `บันทึกผลตรวจบำรุงรักษา กฟภ.: ${record.transformerId} (${record.overallResult.toUpperCase()})`,
       record.overallResult === 'pass' ? 'success' : record.overallResult === 'warning' ? 'warning' : 'error'
     );
   };
@@ -538,7 +688,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
 
     showToast(`ลบใบบันทึกผลตรวจ ${id} เรียบร้อยแล้ว`, 'INSPECTION_DELETED', 'info');
-    addAuditLog(`ลบใบบันทึกผลตรวจ มป.11-ป.68 (${id})`, 'info');
+    addAuditLog(`ลบใบบันทึกผลตรวจบำรุงรักษา (${id})`, 'info');
   };
 
   const resetInspections = () => {
@@ -547,7 +697,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     resetInspectionsApi().catch(console.warn);
     seedInitialInspectionsIfEmpty(INITIAL_INSPECTIONS).catch(console.warn);
     setSelectedInspectionId(INITIAL_INSPECTIONS[0]?.id || null);
-    showToast('รีเซ็ตข้อมูลผลการตรวจเช็ค มป.11 เป็นค่ามาตรฐานเริ่มต้นเรียบร้อย', 'INSPECTION_RESET', 'info');
+    showToast('รีเซ็ตข้อมูลผลการตรวจเช็กเป็นค่ามาตรฐานเริ่มต้นเรียบร้อย', 'INSPECTION_RESET', 'info');
   };
 
   const createInspectionForTransformer = (transformerId: string) => {
@@ -561,12 +711,12 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     const newRecord: InspectionRecord = {
       id: newId,
-      docNumber: 'ข-2 มป.11-ป.68',
+      docNumber: 'แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง',
       transformerId: target?.id || transformerId,
       transformerName: target?.name || `หม้อแปลง ${transformerId}`,
       poleId: target?.poleId || '1000001370',
       feeder: target?.lineCutoutName?.includes('BGA') ? 'BGA01' : 'BGA01',
-      substationArea: target?.area || 'กฟส.บ้านโฮ่ง จ.ลำพูน',
+      substationArea: target?.area || 'กฟภ.บ้านโฮ่ง จ.ลำพูน',
       brand: 'Ekarat',
       serialNo: `SN-${transformerId}`,
       ratedKva: kvaVal,
@@ -637,11 +787,11 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
       },
       overallResult: 'pass',
       summaryNotes: `การตรวจสอบและทดสอบหม้อแปลง ${target?.id || transformerId} อยู่ในเกณฑ์มาตรฐาน กฟภ. พร้อมจ่ายไฟ`,
-      actionItems: 'ตรวจเช็คแคลมป์สายดิน ทำความสะอาดลูกถ้วยภายนอก และบันทึกประวัติเข้าระบบ',
+      actionItems: 'ตรวจเช็กแคลมป์สายดิน ทำความสะอาดลูกถ้วยภายนอก และบันทึกประวัติเข้าระบบ',
       workOrderNo: `WO-PM68-${target?.poleId || '001'}`,
       inspectorName: currentUser?.name || 'นายสุรชัย มั่นจิตต์',
       inspectorPosition: currentUser?.position || 'ช่างเทคนิคสายอากาศ 5',
-      inspectorDept: currentUser?.dept || 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟส.บ้านโฮ่ง',
+      inspectorDept: currentUser?.dept || 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟภ.บ้านโฮ่ง',
       approverName: 'นายสมศักดิ์ วงศ์สวรรค์',
       approverPosition: 'วิศวกรไฟฟ้า 7 (หัวหน้าแผนกบำรุงรักษา)',
       approvedDate: today,
@@ -655,11 +805,18 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   // 1.9 Transformer Incident & Fuse Replacement Logs State
   const [transformerIncidents, setTransformerIncidents] = useState<TransformerIncidentLog[]>(() => {
+    const sampleIds = new Set(['INC-68-001', 'INC-68-002', 'INC-68-003', 'INC-68-004']);
     try {
       const stored = localStorage.getItem(TRANSFORMER_INCIDENTS_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter((item) => item && !sampleIds.has(item.id));
+          if (cleaned.length !== parsed.length) {
+            localStorage.setItem(TRANSFORMER_INCIDENTS_KEY, JSON.stringify(cleaned));
+          }
+          return cleaned;
+        }
       }
     } catch (e) {
       console.warn('Error reading incidents from localStorage', e);
@@ -688,15 +845,31 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     saveTransformerIncidentApi(incident).catch(console.warn);
     saveTransformerIncidentToFirestore(incident).catch(console.warn);
 
-    // If new fuse is installed, also sync transformer's active fuse in the fleet
-    if (incident.newFuseInstalled) {
-      const tr = transformers.find((t) => t.id === incident.transformerId);
-      if (tr) {
-        saveTransformer({
-          id: tr.id,
-          fuse: incident.newFuseInstalled,
-        });
+    // Sync transformer's active fuse and outage metrics in the fleet
+    const tr = transformers.find((t) => t.id === incident.transformerId);
+    if (tr) {
+      // Re-calculate all outage events for this transformer including this newly saved one
+      const allForTr = [
+        ...transformerIncidents.filter((i) => i.transformerId === incident.transformerId && i.id !== incident.id),
+        incident,
+      ];
+      const outageLogs = allForTr.filter((i) => i.isPowerOutage !== false);
+      const totalOutageCount = outageLogs.reduce((acc, curr) => acc + (curr.outageCount || 1), 0);
+      const totalOutageMins = outageLogs.reduce((acc, curr) => acc + (curr.outageDurationMinutes || 0), 0);
+
+      const updates: Partial<Transformer> & { id: string } = {
+        id: tr.id,
+        outageCount: totalOutageCount,
+        totalOutageMinutes: totalOutageMins,
+        lastOutageDate: incident.incidentDate,
+        lastOutageDurationMinutes: incident.outageDurationMinutes || 0,
+      };
+
+      if (incident.newFuseInstalled) {
+        updates.fuse = incident.newFuseInstalled;
       }
+
+      saveTransformer(updates);
     }
 
     showToast(
@@ -893,9 +1066,13 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
         localStorage.setItem(INSPECTIONS_STORAGE_KEY, JSON.stringify(insRes.data));
       }
 
-      if (incRes && Array.isArray(incRes.data) && incRes.data.length > 0) {
-        setTransformerIncidents(incRes.data);
-        localStorage.setItem(TRANSFORMER_INCIDENTS_KEY, JSON.stringify(incRes.data));
+      if (incRes && Array.isArray(incRes.data)) {
+        const sampleIds = new Set(['INC-68-001', 'INC-68-002', 'INC-68-003', 'INC-68-004']);
+        const cleanedInc = incRes.data.filter((item) => item && !sampleIds.has(item.id));
+        if (cleanedInc.length > 0 || incRes.data.length === 0) {
+          setTransformerIncidents(cleanedInc);
+          localStorage.setItem(TRANSFORMER_INCIDENTS_KEY, JSON.stringify(cleanedInc));
+        }
       }
 
       if (showNotification) {
@@ -945,7 +1122,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
       }
     });
 
-    // 5. Real-time Firestore listener for inspections (Form ข-2 มป.11-ป.68)
+    // 5. Real-time Firestore listener for inspections (แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ.)
     const unsubInspections = subscribeToInspections((remoteInspections) => {
       if (Array.isArray(remoteInspections) && remoteInspections.length > 0) {
         setInspections(remoteInspections);
@@ -971,9 +1148,11 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     // 8. Real-time Firestore listener for emergency incident logs
     const unsubTransformerIncidents = subscribeToTransformerIncidents((remoteIncidents) => {
-      if (Array.isArray(remoteIncidents) && remoteIncidents.length > 0) {
-        setTransformerIncidents(remoteIncidents);
-        localStorage.setItem(TRANSFORMER_INCIDENTS_KEY, JSON.stringify(remoteIncidents));
+      if (Array.isArray(remoteIncidents)) {
+        const sampleIds = new Set(['INC-68-001', 'INC-68-002', 'INC-68-003', 'INC-68-004']);
+        const cleanedInc = remoteIncidents.filter((item) => item && !sampleIds.has(item.id));
+        setTransformerIncidents(cleanedInc);
+        localStorage.setItem(TRANSFORMER_INCIDENTS_KEY, JSON.stringify(cleanedInc));
       }
     });
 
@@ -1104,21 +1283,21 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   // Transformer actions
   const saveTransformer = (record: Partial<Transformer> & { id: string }) => {
-    const kva = record.kva || 500;
-    const loadKva = record.loadKva !== undefined ? record.loadKva : 325;
-    const percent = Math.min(150, Math.round((loadKva / kva) * 100 * 10) / 10);
+    const index = transformers.findIndex(t => t.id === record.id);
+    const existing = index >= 0 ? transformers[index] : undefined;
+    const kva = record.kva !== undefined ? record.kva : (existing?.kva ?? 100);
+    const loadKva = record.loadKva !== undefined ? record.loadKva : (existing?.loadKva ?? 0);
+    const percent = kva > 0 ? Math.min(150, Math.round((loadKva / kva) * 100 * 10) / 10) : 0;
     const loadKw = Math.round(loadKva * 0.92);
 
-    let status = record.status || 'normal';
+    let status = record.status || existing?.status || 'normal';
     if (percent > 90) status = 'critical';
     else if (percent > 80) status = 'warning';
     else if (status === 'critical' || status === 'warning') status = 'normal';
 
-    const index = transformers.findIndex(t => t.id === record.id);
     let updated: Transformer[];
 
-    if (index >= 0) {
-      const existing = transformers[index];
+    if (index >= 0 && existing) {
       const merged: Transformer = {
         ...existing,
         ...record,
@@ -1129,6 +1308,9 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
         status,
         note: record.area || existing.note,
       };
+      if ('customerCount' in record && record.customerCount === undefined) {
+        delete merged.customerCount;
+      }
       updated = [...transformers];
       updated[index] = merged;
       persistTransformers(updated);
@@ -1149,9 +1331,9 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
         pf: record.pf || '0.92 Lag',
         fuse: record.fuse || '25T Type K',
         mccb: record.mccb || '800A 3P 36kA ICS',
-        lat: record.lat || '14.9738',
-        lng: record.lng || '102.0837',
-        poleId: record.poleId || 'PEA-KORAT-NEW',
+        lat: record.lat || '18.3018',
+        lng: record.lng || '98.8238',
+        poleId: record.poleId || 'PEA-BH-NEW',
         mountType: record.mountType || 'นั่งร้านเสาคู่ H-Beam 12 ม.',
         status,
         note: record.area,
@@ -1186,8 +1368,8 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     resetTransformersApi();
     resetTransformersInFirestore(DEFAULT_TRANSFORMERS).catch((e) => console.warn('Firestore reset error', e));
     setSelectedId(DEFAULT_TRANSFORMERS[0]?.id || 'TR41-001773');
-    showToast(`รีเซ็ตฐานข้อมูลหม้อแปลงเป็นค่ามาตรฐานเริ่มต้น กฟส.บ้านโฮ่ง ทั้งหมด ${DEFAULT_TRANSFORMERS.length} เครื่องแล้ว (ซิงก์ทุกอุปกรณ์)`, 'DB_RESET', 'info');
-    addAuditLog(`รีเซ็ตฐานข้อมูลกลางเป็นค่าเริ่มต้น กฟส.บ้านโฮ่ง ${DEFAULT_TRANSFORMERS.length} เครื่อง`, 'info');
+    showToast(`รีเซ็ตฐานข้อมูลหม้อแปลงเป็นค่ามาตรฐานเริ่มต้น กฟภ.บ้านโฮ่ง ทั้งหมด ${DEFAULT_TRANSFORMERS.length} เครื่องแล้ว (ซิงก์ทุกอุปกรณ์)`, 'DB_RESET', 'info');
+    addAuditLog(`รีเซ็ตฐานข้อมูลกลางเป็นค่าเริ่มต้น กฟภ.บ้านโฮ่ง ${DEFAULT_TRANSFORMERS.length} เครื่อง`, 'info');
   };
 
   const triggerSync = () => {
@@ -1370,7 +1552,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     const username = cleanEmail.split('@')[0];
     const formattedName = name || username.replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     const newAccount: AccountRecord = {
-      id: Date.now(),
+      id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       empid: `GMAIL-${username.toUpperCase().slice(0, 10)}`,
       email: cleanEmail,
       name: formattedName,
@@ -1521,7 +1703,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
   const submitRequest = (data: Omit<AccountRecord, 'id' | 'status' | 'timeText' | 'pass' | 'otp'> & { pass?: string; otp?: string }) => {
     const newAccount: AccountRecord = {
       ...data,
-      id: Date.now(),
+      id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       status: 'pending',
       timeText: 'ยื่นคำขอเมื่อสักครู่ • รอการอนุมัติสิทธิ์',
       pass: data.pass || '123456',
@@ -1572,6 +1754,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
         transformers,
         selectedId,
         setSelectedId,
+        selectTransformer,
         selectedTransformer,
         activeTab,
         setActiveTab,
@@ -1609,6 +1792,21 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
         quickFieldLogs,
         saveQuickFieldLog,
         deleteQuickFieldLog,
+        approveQuickFieldLog,
+        rejectQuickFieldLog,
+        latestPublicAlert,
+        dismissPublicAlert,
+        isApprovalModalOpen,
+        setIsApprovalModalOpen,
+        openApprovalModal,
+        approvalModalInitialTab,
+        pendingQuickFieldLogsCount,
+        rejectedQuickFieldLogsCount,
+        isLoginModalOpen,
+        setIsLoginModalOpen,
+        openLoginModal,
+        closeLoginModal,
+        loginModalTargetRole,
         userLocation,
         setUserLocation,
         isLocating,

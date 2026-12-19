@@ -5,30 +5,25 @@ import {
   Home,
   Shield,
   MapPin,
+  ShieldAlert,
   Calculator,
-  UserCheck,
-  Layers,
-  ClipboardCheck,
 } from 'lucide-react';
 
 export const MobileNavBar: React.FC = () => {
   const { activeTab, setActiveTab } = useTransformers();
 
-  const items: { id: NavTab; label: string; icon: React.ReactNode; badge?: string }[] = [
-    { id: 'landing', label: 'หน้าแรก', icon: <Home className="w-4 h-4" /> },
-    { id: 'dashboard', label: 'จุดป้องกัน', icon: <Shield className="w-4 h-4" /> },
-    { id: 'linecutout', label: 'ฟิวส์ตัดไลน์', icon: <Layers className="w-4 h-4" /> },
-    { id: 'incidents', label: 'เหตุการณ์', icon: <Shield className="w-4 h-4 text-amber-600" /> },
-    { id: 'inspection', label: 'มป.11', icon: <ClipboardCheck className="w-4 h-4" /> },
-    { id: 'detail', label: 'หม้อแปลง', icon: <MapPin className="w-4 h-4" /> },
-    { id: 'calculator', label: 'สูตร กฟภ.', icon: <Calculator className="w-4 h-4" /> },
-    { id: 'admin', label: 'แอดมิน', icon: <UserCheck className="w-4 h-4" /> },
+  const items: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'landing', label: 'หน้าแรก', icon: <Home className="w-5 h-5" /> },
+    { id: 'dashboard', label: 'อุปกรณ์', icon: <Shield className="w-5 h-5" /> },
+    { id: 'detail', label: 'แผนที่', icon: <MapPin className="w-5 h-5" /> },
+    { id: 'incidents', label: 'ไฟดับ', icon: <ShieldAlert className="w-5 h-5" /> },
+    { id: 'calculator', label: 'คำนวณ', icon: <Calculator className="w-5 h-5" /> },
   ];
 
   return (
     <nav
-      aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] px-1 flex justify-around items-center shadow-[0_-3px_12px_rgba(0,0,0,0.06)] select-none safe-area-bottom overflow-x-auto no-scrollbar"
+      aria-label="เมนูหลักบนมือถือ"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] px-1.5 grid grid-cols-5 items-center shadow-[0_-1px_8px_rgba(15,23,42,0.04)]"
     >
       {items.map((item) => {
         const isActive = activeTab === item.id;
@@ -37,31 +32,25 @@ export const MobileNavBar: React.FC = () => {
             key={item.id}
             type="button"
             onClick={() => setActiveTab(item.id)}
-            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all min-w-[48px] active:scale-95 cursor-pointer relative shrink-0 ${
+            className={`flex flex-col items-center justify-center py-1 px-0.5 rounded-lg transition-colors min-h-[46px] cursor-pointer whitespace-nowrap ${
               isActive
-                ? 'text-[#006948] font-black'
+                ? 'text-[#006948] font-semibold'
                 : 'text-slate-500 hover:text-slate-900 font-medium'
             }`}
           >
             <div
-              className={`p-1 rounded-lg transition-all relative ${
-                isActive
-                  ? 'bg-emerald-100 text-[#006948] shadow-xs scale-105'
-                  : 'text-slate-500 hover:bg-slate-100'
+              className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                isActive ? 'bg-emerald-50 text-[#006948]' : 'text-slate-500'
               }`}
             >
               {item.icon}
             </div>
-            <span className="text-[10px] mt-0.5 tracking-tight font-sans truncate max-w-[52px]">
-              {item.label}
-            </span>
-            {isActive && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[#006948] mt-0.5"></span>
-            )}
+            <span className="text-[11px] mt-0.5 leading-tight">{item.label}</span>
           </button>
         );
       })}
     </nav>
   );
 };
+
 

@@ -3,7 +3,6 @@ import { useTransformers } from '../context/TransformerContext';
 import { Transformer, LineCutout } from '../types';
 import {
   calculateLineCutoutRating,
-  extractFuseAmpere,
 } from '../data/lineCutoutData';
 import {
   Zap,
@@ -11,33 +10,31 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
-  AlertOctagon,
   Activity,
   Layers,
   MapPin,
-  ExternalLink,
   ChevronRight,
-  ChevronLeft,
   Shield,
   ShieldCheck,
-  ShieldAlert,
-  Gauge,
-  Compass,
   ClipboardCheck,
-  Sliders,
-  Filter,
   Eye,
-  Maximize2,
   X,
-  FileText,
   Calculator,
-  Info,
-  ArrowRight,
-  TrendingUp,
   Navigation,
 } from 'lucide-react';
+import { LineCutoutView } from './LineCutoutView';
 
-export const DashboardView: React.FC = () => {
+interface DashboardViewProps {
+  initialSubTab?: 'overview' | 'linecutout';
+}
+
+export const DashboardView: React.FC<DashboardViewProps> = ({ initialSubTab = 'overview' }) => {
+  const [viewSubTab, setViewSubTab] = useState<'overview' | 'linecutout'>(initialSubTab);
+
+  React.useEffect(() => {
+    setViewSubTab(initialSubTab);
+  }, [initialSubTab]);
+
   const {
     transformers,
     setSelectedId,
@@ -51,19 +48,26 @@ export const DashboardView: React.FC = () => {
     resetToDefaults,
     showToast,
     getActiveMismatchNotice,
+    transformerIncidents,
+    openIncidentModalForTransformer,
   } = useTransformers();
 
-  // Mode: Show Protection Devices first (as requested: "ให้แสดง ค่าอุปกรณ์ป้องกันก่อน") or Transformers list
+  // Outage Aggregation for Dashboard KPIs
+  const outageSummary = useMemo(() => {
+    const outages = transformerIncidents.filter((i) => i.isPowerOutage !== false);
+    const count = outages.reduce((acc, curr) => acc + (curr.outageCount || 1), 0);
+    const minutes = outages.reduce((acc, curr) => acc + (curr.outageDurationMinutes || 0), 0);
+    const affectedTransformers = new Set(outages.map((i) => i.transformerId)).size;
+    return {
+      totalCount: count,
+      totalMinutes: minutes,
+      incidentCount: outages.length,
+      affectedTransformers,
+    };
+  }, [transformerIncidents]);
+
+  // Mode: Show Protection Devices first or Transformers list
   const [viewMode, setViewMode] = useState<'protection' | 'transformers'>('protection');
-  const viewModes: ('protection' | 'transformers')[] = ['protection', 'transformers'];
-  const cycleViewMode = (direction: 'next' | 'prev') => {
-    const currentIdx = viewModes.indexOf(viewMode);
-    const nextIdx =
-      direction === 'next'
-        ? (currentIdx + 1) % viewModes.length
-        : (currentIdx - 1 + viewModes.length) % viewModes.length;
-    setViewMode(viewModes[nextIdx]);
-  };
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'normal' | 'warning' | 'critical'>('all');
 
@@ -177,244 +181,258 @@ export const DashboardView: React.FC = () => {
     setActiveTab('calculator');
   };
 
+  const totalKvaAll = transformers.reduce((sum, t) => sum + (t.kva || 0), 0);
+  const totalLoadKvaAll = transformers.reduce((sum, t) => sum + (t.loadKva || 0), 0);
+  const overallPercent = totalKvaAll > 0 ? (totalLoadKvaAll / totalKvaAll) * 100 : 0;
+
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 w-full">
-      {/* Top Banner & Title Strip with High Contrast Clean Typography */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-500 mb-1">
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
-                กฟภ. ฟีดเดอร์ BGA02
-              </span>
-              <span>•</span>
-              <span className="text-slate-600">กฟส.บ้านโฮ่ง จ.ลำพูน</span>
-            </div>
-            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
-              <span>ระบบอุปกรณ์ป้องกันไฟฟ้าแรงสูง</span>
-              <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
-                7 จุด • 15 หม้อแปลง
-              </span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              ระบบตรวจสอบพิกัดฟิวส์ตัดตอนแรงสูง (Line Cutout Fuse) และข้อมูลพิกัดโหลด 15 หม้อแปลงจำหน่าย
-            </p>
-          </div>
+    <div className="flex flex-col gap-5 sm:gap-6 w-full">
+      {/* Page Header Row — calm, unboxed */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-500">
+            BGA02 · ต.ป่าพลู · กฟภ.บ้านโฮ่ง จ.ลำพูน
+          </p>
+          <h1 className="font-display text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight mt-0.5 leading-tight">
+            อุปกรณ์ป้องกันแรงสูงและหม้อแปลง
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            ตรวจสอบพิกัดฟิวส์ตัดตอน (Line Cutout) และภาระโหลดหม้อแปลงจำหน่ายในพื้นที่กรณีศึกษา
+          </p>
+        </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <button
-              onClick={() => setViewMode(viewMode === 'protection' ? 'transformers' : 'protection')}
-              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs transition-all cursor-pointer active:scale-95"
-              title="สลับมุมมองระหว่าง 7 อุปกรณ์ป้องกัน และ 15 หม้อแปลง"
-            >
-              <Layers className="w-4 h-4 text-[#006948]" />
-              <span>{viewMode === 'protection' ? 'ดู 15 หม้อแปลง TR' : 'ดู 7 จุดป้องกัน'}</span>
-            </button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            onClick={resetToDefaults}
+            className="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="รีเซ็ตฐานข้อมูลเป็นค่ามาตรฐาน 7 อุปกรณ์ป้องกัน และ 15 หม้อแปลง กฟภ."
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>รีเซ็ต</span>
+          </button>
 
-            <button
-              onClick={() => setActiveTab('calculator')}
-              className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer active:scale-95"
-            >
-              <Calculator className="w-4 h-4 text-[#006948]" />
-              <span>คำนวณฟิวส์</span>
-            </button>
+          <button
+            onClick={triggerSync}
+            className="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="รีเฟรชข้อมูลล่าสุด"
+          >
+            <Activity className="w-3.5 h-3.5 text-[#006948]" />
+            <span>รีเฟรช</span>
+          </button>
 
-            <button
-              onClick={triggerSync}
-              className="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#006948] hover:bg-[#005238] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer active:scale-95"
-              title="รีเฟรชข้อมูลล่าสุด"
-            >
-              <Activity className="w-4 h-4 text-emerald-200" />
-              <span className="hidden sm:inline">รีเฟรชข้อมูล</span>
-            </button>
-          </div>
+          <button
+            onClick={() => setActiveTab('calculator')}
+            className="h-9 px-4 rounded-lg bg-[#006948] hover:bg-[#005238] text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span>คำนวณฟิวส์</span>
+          </button>
         </div>
       </div>
 
-      {/* KPI Cards Grid - Large, Crisp, Legible */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Metric 1: Protection Devices */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">อุปกรณ์ป้องกันแรงสูง</span>
-            <Shield className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900">
+      {/* Unified Sub-Tab Switcher: High-Voltage Protection & Line Cutout */}
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto sm:self-start">
+        <button
+          type="button"
+          onClick={() => setViewSubTab('overview')}
+          className={`px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap min-h-[40px] ${
+            viewSubTab === 'overview'
+              ? 'bg-white text-[#006948] shadow-2xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span className="sm:hidden">อุปกรณ์ป้องกัน ({lineCutouts.length})</span>
+          <span className="hidden sm:inline">ภาพรวมอุปกรณ์ป้องกัน ({lineCutouts.length} จุด)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewSubTab('linecutout')}
+          className={`px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap min-h-[40px] ${
+            viewSubTab === 'linecutout'
+              ? 'bg-white text-[#006948] shadow-2xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Layers className="w-4 h-4 shrink-0" />
+          <span className="sm:hidden">ฟิวส์ตัดไลน์</span>
+          <span className="hidden sm:inline">ฟิวส์ตัดไลน์สายสาขา (รวมโหลด)</span>
+        </button>
+      </div>
+
+      {viewSubTab === 'linecutout' ? (
+        <LineCutoutView />
+      ) : (
+      <>
+      {/* Unified Summary Metrics Strip (Crisp 1px grid on every breakpoint) */}
+      <div className="bg-slate-100 rounded-xl border border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px overflow-hidden">
+        <div className="bg-white p-3.5 sm:px-5 sm:py-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-slate-400" />
+            จุดป้องกันแรงสูง
+          </span>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
               {lineCutouts.length}
             </span>
-            <span className="text-xs font-bold text-slate-500">จุดติดตั้ง</span>
+            <span className="text-xs text-slate-500">จุด</span>
           </div>
-          <div className="text-xs font-semibold text-slate-600">
-            ฟีดเดอร์ <strong className="text-slate-900 font-bold">BGA02VF-158 ถึง 164</strong>
-          </div>
+          <span className="text-xs text-slate-500 mt-1 font-mono">
+            VF-158 ถึง 164
+          </span>
         </div>
 
-        {/* Metric 2: Transformers */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">หม้อแปลงในความดูแล</span>
-            <Layers className="w-4 h-4 text-[#006948]" />
-          </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900">
+        <div className="bg-white p-3.5 sm:px-5 sm:py-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-slate-400" />
+            หม้อแปลงจำหน่าย
+          </span>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
               {transformers.length}
             </span>
-            <span className="text-xs font-bold text-slate-500">เครื่อง (TR)</span>
+            <span className="text-xs text-slate-500">เครื่อง</span>
           </div>
-          <div className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>เชื่อมโยงครบทุกจุดป้องกัน</span>
-          </div>
+          <span className="text-xs text-emerald-700 mt-1">
+            เชื่อมโยงครบทุกจุด
+          </span>
         </div>
 
-        {/* Metric 3: Total Power Capacity */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">กำลังไฟฟ้ารวม (kVA)</span>
-            <Zap className="w-4 h-4 text-indigo-600" />
-          </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900">
-              {transformers.reduce((sum, t) => sum + (t.kva || 0), 0).toLocaleString()}
+        <div className="bg-white p-3.5 sm:px-5 sm:py-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+            <Zap className="w-3.5 h-3.5 text-slate-400" />
+            พิกัดกำลังไฟฟ้ารวม
+          </span>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900">
+              {totalKvaAll.toLocaleString()}
             </span>
-            <span className="text-xs font-bold text-slate-500">kVA</span>
+            <span className="text-xs text-slate-500">kVA</span>
           </div>
-          <div className="text-xs font-semibold text-slate-600">
-            โหลดจริง: <strong className="text-slate-900 font-bold">{transformers.reduce((sum, t) => sum + (t.loadKva || 0), 0).toFixed(1)} kVA</strong>
-          </div>
+          <span className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
+            โหลดจริง {totalLoadKvaAll.toFixed(1)} kVA ({overallPercent.toFixed(0)}%)
+          </span>
         </div>
 
-        {/* Metric 4: Protection Status */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">สถานะความปลอดภัย</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+        <button
+          type="button"
+          onClick={() => setActiveTab('reliability')}
+          className="bg-white p-3.5 sm:px-5 sm:py-4 flex flex-col justify-between text-left hover:bg-amber-50/40 transition-colors cursor-pointer group"
+          title="คลิกเพื่อดูประวัติเหตุการณ์ไฟดับทั้งหมด"
+        >
+          <span className="text-xs font-medium text-amber-800 flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-amber-600" />
+              ไฟดับสะสม
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-amber-600/70 group-hover:translate-x-0.5 transition-transform" />
+          </span>
+          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-amber-900">
+              {outageSummary.totalCount}
+            </span>
+            <span className="text-xs text-amber-800">ครั้ง</span>
+            <span className="text-xs font-mono tabular-nums text-slate-500">
+              · {outageSummary.totalMinutes >= 60
+                ? `${Math.floor(outageSummary.totalMinutes / 60)} ชม. ${outageSummary.totalMinutes % 60} น.`
+                : `${outageSummary.totalMinutes} นาที`}
+            </span>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-700">
+          <span className="text-xs text-slate-500 mt-1">
+            {outageSummary.incidentCount} เหตุการณ์ · {outageSummary.affectedTransformers} TR
+          </span>
+        </button>
+
+        <div className="bg-white p-3.5 sm:px-5 sm:py-4 flex flex-col justify-between col-span-2 sm:col-span-1">
+          <span className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            ความพร้อมระบบ
+          </span>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-emerald-700">
               100%
             </span>
-            <span className="text-xs font-bold text-emerald-600">พร้อมใช้งาน</span>
+            <span className="text-xs text-emerald-700">พร้อมใช้งาน</span>
           </div>
-          <div className="text-xs font-semibold text-slate-600">
-            ประสานเวลาฟิวส์ (Coordination OK)
-          </div>
+          <span className="text-xs text-slate-500 mt-1">
+            การประสานเวลาฟิวส์ปกติ
+          </span>
         </div>
       </div>
 
-      {/* Main View Mode Selector (Prompt requirement: "ให้แสดง ค่าอุปกรณ์ป้องกันก่อน", "หม้อแปลงที่แสดง แสดงแค่ข้อมูลใหม่ที่มี15หม้อแปลงพอ และเอาหน้าที่เพิ่มใหม่ล่าสุดออก") */}
-      <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center p-1 bg-slate-100 rounded-xl gap-1 overflow-x-auto">
+      {/* Combined Toolbar: View Switcher + Search + Status Filter */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200 flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 sm:gap-3">
+        {/* View Mode Tabs */}
+        <div className="flex items-center p-1 bg-slate-100 rounded-lg gap-1 shrink-0">
           <button
             onClick={() => setViewMode('protection')}
-            className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               viewMode === 'protection'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                ? 'bg-white text-slate-900 shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Shield className={`w-4 h-4 ${viewMode === 'protection' ? 'text-amber-600' : 'text-slate-400'}`} />
-            <span>อุปกรณ์ป้องกันระบบไฟฟ้าแรงสูง ({lineCutouts.length} จุด)</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
-              หลัก
-            </span>
+            <Shield className={`w-3.5 h-3.5 ${viewMode === 'protection' ? 'text-[#006948]' : 'text-slate-400'}`} />
+            <span>จุดป้องกัน ({lineCutouts.length})</span>
           </button>
 
           <button
             onClick={() => setViewMode('transformers')}
-            className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               viewMode === 'transformers'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                ? 'bg-white text-slate-900 shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Layers className={`w-4 h-4 ${viewMode === 'transformers' ? 'text-[#006948]' : 'text-slate-400'}`} />
-            <span>รายการหม้อแปลง TR ({transformers.length} เครื่อง)</span>
+            <Layers className={`w-3.5 h-3.5 ${viewMode === 'transformers' ? 'text-[#006948]' : 'text-slate-400'}`} />
+            <span>หม้อแปลง ({transformers.length})</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button
-              onClick={() => cycleViewMode('prev')}
-              className="p-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs border border-slate-200/80 cursor-pointer flex items-center gap-1 active:scale-95"
-              title="เปลี่ยนไปเทมเพลตก่อนหน้า"
-            >
-              <ChevronLeft className="w-3.5 h-3.5 text-[#006948]" />
-              <span className="hidden md:inline">ก่อนหน้า</span>
-            </button>
-            <span className="text-[11px] font-bold text-slate-500 px-1 font-mono">
-              {viewMode === 'protection' ? '1/2' : '2/2'}
-            </span>
-            <button
-              onClick={() => cycleViewMode('next')}
-              className="p-1.5 rounded-lg bg-[#006948] hover:bg-[#005238] text-white text-xs font-bold shadow-2xs cursor-pointer flex items-center gap-1 active:scale-95"
-              title="เปลี่ยนไปเทมเพลตถัดไป"
-            >
-              <span className="hidden md:inline">ถัดไป</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Reset database button */}
-          <button
-            onClick={resetToDefaults}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            title="รีเซ็ตฐานข้อมูลเป็นค่ามาตรฐาน 7 อุปกรณ์ป้องกัน และ 15 หม้อแปลง กฟภ."
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">รีเซ็ต</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        {/* Search Input */}
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               viewMode === 'protection'
-                ? 'ค้นหารหัสอุปกรณ์ป้องกัน (เช่น BGA02VF-158), หมายเลข TR, สายแยก...'
-                : 'ค้นหารหัสหม้อแปลง (เช่น TR 41-001773), เสา กฟภ., จุดติดตั้ง...'
+                ? 'ค้นหารหัสจุดป้องกัน (เช่น BGA02VF-158), หม้อแปลง, พื้นที่...'
+                : 'ค้นหารหัสหม้อแปลง (เช่น TR 41-001773), เสา กฟภ., พื้นที่...'
             }
-            className="w-full h-10 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948] focus:bg-white transition-all font-medium"
+            className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]/25 focus:border-[#006948] focus:bg-white transition-colors"
           />
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+        {/* Status Filter Buttons */}
+        <div className="flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
               activeFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             ทั้งหมด ({viewMode === 'protection' ? lineCutouts.length : transformers.length})
           </button>
           <button
             onClick={() => setActiveFilter('normal')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
               activeFilter === 'normal'
-                ? 'bg-[#006948] text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-[#006948] text-white border-[#006948]'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             ปกติ
           </button>
           <button
             onClick={() => setActiveFilter('warning')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
               activeFilter === 'warning'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-amber-600 text-white border-amber-600'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             เฝ้าระวัง
@@ -422,23 +440,21 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* VIEW 1: PROTECTION DEVICES VIEW (DISPLAYED FIRST) */}
+      {/* VIEW 1: PROTECTION DEVICES VIEW */}
       {viewMode === 'protection' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between text-xs text-slate-600">
-            <span className="font-bold flex items-center gap-2 text-slate-800 text-sm">
-              <Shield className="w-4 h-4 text-amber-600" />
-              <span>รายการอุปกรณ์ป้องกันระบบไฟฟ้าแรงสูง (แสดง {filteredProtectionDevices.length} จุด)</span>
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              คลิกที่การ์ดเพื่อดูหมายเลขหม้อแปลง TR และข้อมูลค่าทั้งหมด
+        <div className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2 px-0.5">
+            <h2 className="text-sm font-semibold text-slate-800">
+              จุดติดตั้งอุปกรณ์ป้องกัน ({filteredProtectionDevices.length} จุด)
+            </h2>
+            <span className="text-xs text-slate-500 hidden sm:inline">
+              คลิกที่รหัสหม้อแปลงหรือปุ่มดูข้อมูลเพื่อตรวจสอบรายละเอียด
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 min-[1380px]:grid-cols-3 gap-3.5 sm:gap-4">
             {filteredProtectionDevices.map((device) => {
               const list = transformersByCutout.get(device.id) || [];
-              const calc = cutoutCalculations.get(device.id);
               const totalKva = list.reduce((sum, t) => sum + (t.kva || 0), 0);
               const totalLoadKva = list.reduce((sum, t) => sum + (t.loadKva || 0), 0);
               const percent = totalKva > 0 ? (totalLoadKva / totalKva) * 100 : 0;
@@ -447,52 +463,53 @@ export const DashboardView: React.FC = () => {
               return (
                 <div
                   key={device.id}
-                  className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 hover:border-emerald-400/80 transition-colors flex flex-col justify-between group"
                 >
                   <div className="flex flex-col gap-4">
-                    {/* Header: Device Tag, Fuse rating, Status Badge */}
+                    {/* Header: Device Tag, Status inline */}
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-base sm:text-lg font-mono text-slate-900 group-hover:text-[#006948] transition-colors">
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-semibold text-base font-mono text-slate-900 group-hover:text-[#006948] transition-colors">
                             {device.id}
                           </span>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 font-mono">
-                            ฟิวส์ตัดไลน์: {device.installedFuse}
+                          <span className="text-xs text-slate-400">·</span>
+                          <span className="text-xs font-medium font-mono text-amber-800">
+                            ฟิวส์ {device.installedFuse}
                           </span>
                         </div>
-                        <h3 className="font-bold text-sm text-slate-800 mt-1 leading-snug">
+                        <h3 className="font-medium text-sm text-slate-800 mt-1 leading-snug">
                           {device.name}
                         </h3>
-                        <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-1 truncate">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span className="truncate">{device.area}</span>
-                        </div>
+                        </p>
                       </div>
 
-                      <span className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-xs font-medium text-emerald-700 flex items-center gap-1 shrink-0 pt-0.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>ปกติ</span>
                       </span>
                     </div>
 
-                    {/* Key Metrics Strip */}
-                    <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
-                      <div>
-                        <span className="text-[11px] font-semibold text-slate-500 block">หม้อแปลง</span>
-                        <span className="text-sm font-extrabold font-mono text-slate-900">
+                    {/* Key Metrics Row — hairline dividers, no nested box */}
+                    <div className="grid grid-cols-3 divide-x divide-slate-100 py-3 border-y border-slate-100">
+                      <div className="pr-3">
+                        <span className="text-xs text-slate-500 block">หม้อแปลง</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-slate-900 mt-0.5 block">
                           {list.length} เครื่อง
                         </span>
                       </div>
-                      <div>
-                        <span className="text-[11px] font-semibold text-slate-500 block">พิกัดรวม</span>
-                        <span className="text-sm font-extrabold font-mono text-slate-900">
+                      <div className="px-3">
+                        <span className="text-xs text-slate-500 block">พิกัดรวม</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-slate-900 mt-0.5 block">
                           {totalKva} kVA
                         </span>
                       </div>
-                      <div>
-                        <span className="text-[11px] font-semibold text-slate-500 block">โหลดจริง</span>
-                        <span className="text-sm font-extrabold font-mono text-emerald-700">
+                      <div className="pl-3">
+                        <span className="text-xs text-slate-500 block">โหลดจริง</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-[#006948] mt-0.5 block">
                           {totalLoadKva.toFixed(1)} kVA
                         </span>
                       </div>
@@ -500,28 +517,23 @@ export const DashboardView: React.FC = () => {
 
                     {/* Load Utilization Progress Bar */}
                     <div>
-                      <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                        <span className="text-slate-600">อัตราการจ่ายโหลด (Load Utilization)</span>
-                        <span className="font-mono font-bold text-slate-900">{percent.toFixed(1)}%</span>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="text-slate-500">อัตราการจ่ายโหลด</span>
+                        <span className="font-mono tabular-nums font-medium text-slate-800">{percent.toFixed(1)}%</span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#006948] transition-all duration-500"
-                          style={{ width: `${Math.min(100, Math.max(5, percent))}%` }}
-                        ></div>
+                          className="h-full rounded-full bg-[#006948] transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.max(4, percent))}%` }}
+                        />
                       </div>
                     </div>
 
-                    {/* Transformers Under This Device (Requirement: "เมื่อคลิกเข้าดูอุปกรณ์ป้องกันให้ขึ้น หมายเลขหม้อแปลง TR ขึ้นมา") */}
-                    <div className="pt-2 border-t border-slate-100">
-                      <div className="text-xs font-bold text-slate-700 mb-2 flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-[#006948]" />
-                          <span>หม้อแปลงในความรับผิดชอบ ({list.length} ลูก):</span>
-                        </span>
-                        <span className="text-[11px] text-slate-400 font-normal">คลิกเพื่อดูค่า</span>
-                      </div>
-
+                    {/* Transformers Under This Device */}
+                    <div>
+                      <span className="text-xs text-slate-500 block mb-2">
+                        หม้อแปลงภายใต้จุดป้องกันนี้
+                      </span>
                       <div className="flex flex-wrap gap-1.5">
                         {list.map((t) => (
                           <button
@@ -530,13 +542,11 @@ export const DashboardView: React.FC = () => {
                               setActiveProtectionModal(device);
                               setSelectedTrInModal(t);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-md bg-slate-50 hover:bg-emerald-50 text-slate-800 hover:text-[#006948] border border-slate-200 hover:border-emerald-300 text-xs font-mono font-medium transition-colors cursor-pointer"
                             title={`คลิกดูรายละเอียดของ ${t.id}`}
                           >
-                            <span>{t.id}</span>
-                            <span className="text-[10px] font-sans px-1 py-0.2 rounded bg-emerald-200/80 text-emerald-950 font-semibold">
-                              {t.kva}kVA
-                            </span>
+                            {t.id}
+                            <span className="text-slate-400 font-sans ml-1.5">{t.kva} kVA</span>
                           </button>
                         ))}
                       </div>
@@ -544,12 +554,12 @@ export const DashboardView: React.FC = () => {
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="pt-3.5 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
                     <a
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-1 transition-colors"
+                      className="text-xs font-medium text-slate-500 hover:text-slate-900 flex items-center gap-1 transition-colors py-1"
                       title="เปิดพิกัดเสาใน Google Maps"
                     >
                       <MapPin className="w-3.5 h-3.5 text-slate-400" />
@@ -558,10 +568,9 @@ export const DashboardView: React.FC = () => {
 
                     <button
                       onClick={() => handleOpenProtectionDetail(device)}
-                      className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-[#006948] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                      className="h-8 px-3 rounded-lg text-xs font-medium text-[#006948] hover:bg-emerald-50 flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>ดูข้อมูลและค่าหม้อแปลงทั้งหมด</span>
+                      <span>ดูรายละเอียด</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -574,109 +583,112 @@ export const DashboardView: React.FC = () => {
 
       {/* VIEW 2: TRANSFORMERS VIEW */}
       {viewMode === 'transformers' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between text-xs text-slate-600">
-            <span className="font-bold flex items-center gap-2 text-slate-800 text-sm">
-              <Layers className="w-4 h-4 text-[#006948]" />
-              <span>รายการหม้อแปลงไฟฟ้าจำหน่าย (แสดง {filteredTransformers.length} เครื่อง)</span>
-            </span>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2 px-0.5">
+            <h2 className="text-sm font-semibold text-slate-800">
+              หม้อแปลงไฟฟ้าจำหน่าย ({filteredTransformers.length} เครื่อง)
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 min-[1380px]:grid-cols-3 gap-3.5 sm:gap-4">
             {filteredTransformers.map((unit) => {
               const mapsUrl = `https://maps.google.com/?q=${unit.lat},${unit.lng}`;
+              const mismatchNotice = getActiveMismatchNotice(unit.id);
 
               return (
                 <div
                   key={unit.id}
-                  className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
+                  className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 hover:border-emerald-400/80 transition-colors flex flex-col justify-between group"
                 >
                   <div className="flex flex-col gap-3.5">
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-base font-mono text-slate-900">
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-semibold text-base font-mono text-slate-900 group-hover:text-[#006948] transition-colors">
                             {unit.id}
                           </span>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono">
-                            {unit.kva} kVA
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-500">
-                            ({unit.phase || 3} เฟส)
+                          <span className="text-xs text-slate-400">·</span>
+                          <span className="text-xs font-mono text-slate-600">
+                            {unit.kva} kVA · {unit.phase || 3} เฟส
                           </span>
                         </div>
-                        <h3 className="font-bold text-sm text-slate-800 mt-1 leading-snug">
+                        <h3 className="font-medium text-sm text-slate-800 mt-1 leading-snug">
                           {unit.name}
                         </h3>
-                        <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-1 truncate">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span className="truncate">{unit.area}</span>
-                        </div>
+                        </p>
                       </div>
 
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        ปกติ
+                      <span className="text-xs font-medium text-emerald-700 flex items-center gap-1 shrink-0 pt-0.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>ปกติ</span>
                       </span>
                     </div>
 
-                    {/* Associated Protection Device Badge */}
-                    <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Shield className="w-4 h-4 text-amber-700 shrink-0" />
-                        <div>
-                          <span className="text-[10px] font-bold text-amber-800 uppercase block">
-                            อุปกรณ์ป้องกันแรงสูง:
-                          </span>
-                          <span className="text-xs font-extrabold font-mono text-amber-950">
-                            {unit.lineCutoutId || 'BGA02VF-158'}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white text-slate-700 border border-amber-300">
-                        {unit.fuse}
+                    {/* Protection Link & Mismatch Notice */}
+                    <div className="text-xs text-slate-600 flex items-center justify-between gap-2 py-2.5 border-y border-slate-100">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <Shield className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="font-mono font-medium text-slate-800 truncate">
+                          {unit.lineCutoutId || 'BGA02VF-158'}
+                        </span>
+                      </span>
+                      <span className="font-mono text-slate-600 shrink-0">
+                        ฟิวส์ {unit.fuse}
                       </span>
                     </div>
 
-                    {/* Mismatch Warning Alert if pending fuse standard fix */}
-                    {getActiveMismatchNotice(unit.id) && (
-                      <div className="p-2 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-bold flex items-center gap-1.5 shadow-2xs">
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 animate-pulse" />
+                    {mismatchNotice && (
+                      <div className="px-3 py-2 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-medium flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                         <span className="truncate">
-                          ⚠️ ฟิวส์รอเปลี่ยน ({getActiveMismatchNotice(unit.id)?.newFuseInstalled} ➔ {getActiveMismatchNotice(unit.id)?.standardFuse})
+                          ฟิวส์รอเปลี่ยน: {mismatchNotice.newFuseInstalled} → {mismatchNotice.standardFuse}
                         </span>
                       </div>
                     )}
 
-                    {/* Electrical Parameters Grid */}
-                    <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">โหลดปัจจุบัน</span>
-                        <span className="font-extrabold font-mono text-slate-900">{unit.loadKva} kVA</span>
+                    {/* Electrical Parameters */}
+                    <div className="grid grid-cols-3 divide-x divide-slate-100">
+                      <div className="pr-2.5">
+                        <span className="text-xs text-slate-500 block">โหลดจริง</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-slate-900 mt-0.5 block">
+                          {unit.loadKva} kVA
+                        </span>
                       </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">คิดเป็น %</span>
-                        <span className="font-extrabold font-mono text-emerald-700">{unit.percent}%</span>
+                      <div className="px-2.5">
+                        <span className="text-xs text-slate-500 block">อัตราโหลด</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-[#006948] mt-0.5 block">
+                          {unit.percent}%
+                        </span>
                       </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">MCCB แรงต่ำ</span>
-                        <span className="font-extrabold font-mono text-slate-800">{unit.mccb.split(' ')[0]}</span>
+                      <div className="pl-2.5">
+                        <span className="text-xs text-slate-500 block">MCCB</span>
+                        <span className="text-sm font-semibold font-mono tabular-nums text-slate-800 mt-0.5 block">
+                          {unit.mccb.split(' ')[0]}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Test & Health Stats (Insulation, BDV, Grounding) */}
-                    <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-slate-400 block text-[10px]">ฉนวน HV-LV</span>
-                        <span className="font-bold font-mono text-slate-800">{unit.insulationHV_LV || 4200} MΩ</span>
+                    {/* Inline Test & Outage Metadata */}
+                    <div className="text-xs text-slate-500 flex flex-col gap-1.5 pt-2.5 border-t border-slate-100 font-mono tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-sans">ฉนวน {unit.insulationHV_LV || 4200} MΩ</span>
+                        <span className="text-slate-300">·</span>
+                        <span className="font-sans">BDV {unit.oilBDV || 42.5} kV</span>
+                        <span className="text-slate-300">·</span>
+                        <span className="font-sans">ดิน {unit.groundResistance || 2.8} Ω</span>
                       </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-slate-400 block text-[10px]">น้ำมัน BDV</span>
-                        <span className="font-bold font-mono text-slate-800">{unit.oilBDV || 42.5} kV</span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-slate-400 block text-[10px]">ความต้านทานดิน</span>
-                        <span className="font-bold font-mono text-slate-800">{unit.groundResistance || 2.8} Ω</span>
+                      <div className="flex items-center justify-between gap-2 text-amber-800 font-sans pt-0.5">
+                        <span className="flex items-center gap-1 font-medium">
+                          <Zap className="w-3.5 h-3.5 text-amber-600" />
+                          ไฟดับสะสม {unit.outageCount !== undefined ? unit.outageCount : 0} ครั้ง
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          {unit.totalOutageMinutes !== undefined ? unit.totalOutageMinutes : 0} นาที
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -687,18 +699,18 @@ export const DashboardView: React.FC = () => {
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center gap-1.5 transition-colors cursor-pointer min-h-[38px] active:scale-95"
+                      className="text-xs font-medium text-slate-600 hover:text-[#006948] flex items-center gap-1 transition-colors py-1"
                       title="เปิดนำทางไปยังตำแหน่งเสาหม้อแปลงนี้ใน Google Maps"
                     >
-                      <Navigation className="w-3.5 h-3.5 text-emerald-700" />
+                      <Navigation className="w-3.5 h-3.5 text-slate-400" />
                       <span>นำทาง GPS</span>
                     </a>
 
                     <button
                       onClick={() => handleSelectTransformer(unit.id)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-[#006948] text-white text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer min-h-[38px] active:scale-95"
+                      className="h-8 px-3 rounded-lg text-xs font-medium text-[#006948] hover:bg-emerald-50 flex items-center gap-1 transition-colors cursor-pointer"
                     >
-                      <span>ดูข้อมูลเต็ม</span>
+                      <span>ดูรายละเอียด</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -712,7 +724,7 @@ export const DashboardView: React.FC = () => {
       {/* MODAL: DETAIL OF PROTECTION DEVICE & ALL ITS TRANSFORMER VALUES (Requirement: "เมื่อคลิกเข้าดูอุปกรณ์ป้องกันให้ขึ้น หมายเลขหม้อแปลง TR ขึ้นมา ข้อมูลมีตามไฟล์นี้ และนำค่าในหม้อแปลงเอาใส่โชว์ทั้งหมด") */}
       {activeProtectionModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-5 overflow-y-auto">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-5xl w-full max-h-[92dvh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
             {/* Mobile drag handle */}
             <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-slate-900">
               <div className="w-12 h-1.5 rounded-full bg-slate-600"></div>
@@ -813,7 +825,7 @@ export const DashboardView: React.FC = () => {
                       >
                         <span>{tr.id}</span>
                         <span
-                          className={`text-[10px] font-sans px-1.5 py-0.2 rounded font-semibold ${
+                          className={`text-xs font-sans px-1.5 py-0.2 rounded font-semibold ${
                             isSelected ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-200 text-slate-700'
                           }`}
                         >
@@ -919,7 +931,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-extrabold font-mono text-emerald-950">
                           {selectedTrInModal.currentA || 54.2} A
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           V_AN: {selectedTrInModal.voltageAN || 231.2} V
                         </span>
                       </div>
@@ -928,7 +940,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-extrabold font-mono text-emerald-950">
                           {selectedTrInModal.currentB || 56.1} A
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           V_BN: {selectedTrInModal.voltageBN || 230.8} V
                         </span>
                       </div>
@@ -937,7 +949,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-extrabold font-mono text-emerald-950">
                           {selectedTrInModal.currentC || 55.8} A
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           V_CN: {selectedTrInModal.voltageCN || 231.5} V
                         </span>
                       </div>
@@ -946,7 +958,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-extrabold font-mono text-emerald-950">
                           {selectedTrInModal.currentN || 3.4} A
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           Unbalance: {selectedTrInModal.unbalancePercent || 2.1}%
                         </span>
                       </div>
@@ -968,7 +980,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-base font-extrabold font-mono text-slate-900 mt-0.5 block">
                           {selectedTrInModal.fuse}
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           ตัดตอนแรงดัน 22 kV
                         </span>
                       </div>
@@ -980,7 +992,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-base font-extrabold font-mono text-slate-900 mt-0.5 block">
                           {selectedTrInModal.mccb}
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           ป้องกันสายป้อนแรงต่ำ 400/230V
                         </span>
                       </div>
@@ -992,18 +1004,18 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-bold text-slate-900 mt-0.5 block">
                           {selectedTrInModal.mountType}
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-xs text-slate-500 block mt-0.5">
                           ระดับความสูง {selectedTrInModal.altitude || '295 ม.'}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Section 3: Diagnostic Tests per PEA Standards (มป.11-ป.68) */}
+                  {/* Section 3: Diagnostic Tests per PEA Standards (พ.ศ. 2568) */}
                   <div>
                     <h5 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2.5 flex items-center gap-1.5">
                       <ClipboardCheck className="w-3.5 h-3.5 text-teal-700" />
-                      <span>3. ผลการตรวจสอบและบำรุงรักษาตามมาตรฐาน กฟภ. (ข-2 มป.11-ป.68)</span>
+                      <span>3. ผลการตรวจสอบและบำรุงรักษาตามมาตรฐาน กฟภ. (หลักเกณฑ์ฯ พ.ศ. 2568)</span>
                     </h5>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -1013,7 +1025,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-base font-extrabold font-mono text-teal-950 mt-0.5 block">
                           {selectedTrInModal.insulationHV_LV || 4200} MΩ
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700 mt-1 block">
+                        <span className="text-xs font-bold text-emerald-700 mt-1 block">
                           ✓ ผ่าน (เกณฑ์ &gt;100 MΩ)
                         </span>
                       </div>
@@ -1024,7 +1036,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-base font-extrabold font-mono text-teal-950 mt-0.5 block">
                           {selectedTrInModal.oilBDV || 42.5} kV
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700 mt-1 block">
+                        <span className="text-xs font-bold text-emerald-700 mt-1 block">
                           ✓ ผ่าน (เกณฑ์ &ge;30 kV)
                         </span>
                       </div>
@@ -1035,7 +1047,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-base font-extrabold font-mono text-teal-950 mt-0.5 block">
                           {selectedTrInModal.groundResistance || 2.8} Ω
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700 mt-1 block">
+                        <span className="text-xs font-bold text-emerald-700 mt-1 block">
                           ✓ ผ่าน (เกณฑ์ &le;5 Ω)
                         </span>
                       </div>
@@ -1046,7 +1058,7 @@ export const DashboardView: React.FC = () => {
                         <span className="text-sm font-extrabold font-mono text-teal-950 mt-0.5 block">
                           {selectedTrInModal.windingTemp || 41.2}°C • {selectedTrInModal.oilLevel || 94.2}%
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700 mt-1 block">
+                        <span className="text-xs font-bold text-emerald-700 mt-1 block">
                           ✓ อยู่ในเกณฑ์ปกติ
                         </span>
                       </div>
@@ -1063,6 +1075,71 @@ export const DashboardView: React.FC = () => {
                           {selectedTrInModal.recommendation ||
                             'หม้อแปลงอยู่ในสภาพสมบูรณ์ ค่าฉนวนไฟฟ้า ขดลวด และค่าไดอิเล็กทริกของน้ำมันหม้อแปลงผ่านเกณฑ์มาตรฐาน กฟภ. ทุกหัวข้อ จ่ายไฟได้ตามปกติ'}
                         </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Section 4: Power Outage Events (การบันทึกเหตุการณ์ไฟดับ เป็นจำนวนครั้งและจำนวนเวลา) */}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <h5 className="text-xs font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                        <Zap className="w-3.5 h-3.5 text-amber-600 fill-current" />
+                        <span>4. ประวัติเหตุการณ์ไฟฟ้าดับ (Power Outage Records)</span>
+                      </h5>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveProtectionModal(null);
+                          openIncidentModalForTransformer(selectedTrInModal.id);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs flex items-center gap-1 border border-amber-300 transition-colors cursor-pointer"
+                      >
+                        <Zap className="w-3 h-3 text-amber-700" />
+                        <span>+ บันทึกไฟดับ/เขียนรายงาน</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <span className="text-[11px] text-amber-900 font-semibold block">จำนวนครั้งไฟดับสะสม</span>
+                        <span className="text-base font-extrabold font-mono text-amber-950 mt-0.5 block">
+                          {selectedTrInModal.outageCount !== undefined ? selectedTrInModal.outageCount : 0} ครั้ง
+                        </span>
+                        <span className="text-xs text-amber-800 mt-0.5 block">
+                          จากรายงานเหตุการณ์
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <span className="text-[11px] text-amber-900 font-semibold block">ระยะเวลาดับรวมสะสม</span>
+                        <span className="text-base font-extrabold font-mono text-amber-950 mt-0.5 block">
+                          {selectedTrInModal.totalOutageMinutes !== undefined ? selectedTrInModal.totalOutageMinutes : 0} นาที
+                        </span>
+                        <span className="text-xs text-amber-800 mt-0.5 block">
+                          {selectedTrInModal.totalOutageMinutes && selectedTrInModal.totalOutageMinutes >= 60
+                            ? `(${Math.floor(selectedTrInModal.totalOutageMinutes / 60)} ชม. ${selectedTrInModal.totalOutageMinutes % 60} น.)`
+                            : 'ระยะเวลารวม'}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span className="text-[11px] text-slate-500 font-semibold block">วันที่ไฟดับล่าสุด</span>
+                        <span className="text-sm font-bold font-mono text-slate-800 mt-0.5 block">
+                          {selectedTrInModal.lastOutageDate || '-'}
+                        </span>
+                        <span className="text-xs text-slate-400 mt-0.5 block">
+                          วัน/เดือน/ปี
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span className="text-[11px] text-slate-500 font-semibold block">เวลาดับครั้งล่าสุด</span>
+                        <span className="text-sm font-bold font-mono text-slate-800 mt-0.5 block">
+                          {selectedTrInModal.lastOutageDurationMinutes ? `${selectedTrInModal.lastOutageDurationMinutes} นาที` : '-'}
+                        </span>
+                        <span className="text-xs text-slate-400 mt-0.5 block">
+                          ระยะเวลาจ่ายไฟคืน
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1087,6 +1164,8 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

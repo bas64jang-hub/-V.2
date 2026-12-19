@@ -1,21 +1,96 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+  --font-display: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Sarabun', 'TH Sarabun New', monospace;
+}
+
 @layer base {
+  html {
+    font-family: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 15.5px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    html {
+      font-size: 16px;
+    }
+  }
+
   body {
-    font-family: 'Sarabun', 'Inter', system-ui, -apple-system, sans-serif;
-    color: #0b1c30;
-    background-color: #f8f9ff;
+    font-family: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+    background-color: #f6f8f7;
+    line-height: 1.58;
+    letter-spacing: 0.005em;
+    overflow-x: clip;
   }
-  
+
+  h1, h2, h3, h4, h5, h6, button, input, select, textarea {
+    font-family: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
   code, kbd, samp, pre {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'JetBrains Mono', 'Sarabun', monospace;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #006948;
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
 }
 
 .font-mono {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', 'Sarabun', 'TH Sarabun New', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .font-sans {
-  font-family: 'Sarabun', 'Inter', system-ui, sans-serif;
+  font-family: 'Sarabun', 'TH Sarabun New', system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

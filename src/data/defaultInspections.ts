@@ -1,4 +1,5 @@
 import { InspectionRecord, VisualCheckItem, VoltageRatioTapData } from '../types';
+import { createBankHoengSampleInspection, createDefault19MaintenanceItems } from './peaOfficialMaintenanceStandard';
 
 export const DEFAULT_PEA_VISUAL_CHECKS: VisualCheckItem[] = [
   {
@@ -104,14 +105,21 @@ export const DEFAULT_VOLTAGE_RATIO_TAPS: VoltageRatioTapData[] = [
 ];
 
 export const INITIAL_INSPECTIONS: InspectionRecord[] = [
+  createBankHoengSampleInspection(),
   {
     id: 'INS-68-001',
-    docNumber: 'ข-2 มป.11-ป.68',
+    docNumber: 'แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง',
     transformerId: 'TR41-001773',
     transformerName: 'DCC_xx บ้านห้วยกาน ซอย 2 (TR41-001773)',
+    customerLocation: 'บ้านห้วยกาน ซอย 2',
+    peaNo: 'PEA-410298',
+    installedLocation: 'สายแยกห้วยกาน BGA02VF-158',
+    oilVolumeLiters: 280,
+    totalWeightKg: 850,
+    maintenanceItems: createDefault19MaintenanceItems(),
     poleId: '1000001431',
     feeder: 'BGA02',
-    substationArea: 'กฟส.บ้านโฮ่ง จ.ลำพูน (สายแยกห้วยกาน BGA02VF-158)',
+    substationArea: 'กฟภ.บ้านโฮ่ง จ.ลำพูน (สายแยกห้วยกาน BGA02VF-158)',
     brand: 'THAIMAXWELL',
     serialNo: '410298',
     ratedKva: 100,
@@ -125,7 +133,7 @@ export const INITIAL_INSPECTIONS: InspectionRecord[] = [
     inspectionDate: '2026-09-15',
     inspectionTime: '10:30',
     purpose: 'routine_pm',
-    purposeDetail: 'บำรุงรักษาเชิงป้องกันตามวาระประจำปี 2568 กฟส.บ้านโฮ่ง สายแยกห้วยกาน BGA02VF-158',
+    purposeDetail: 'บำรุงรักษาเชิงป้องกันตามวาระประจำปี 2568 กฟภ.บ้านโฮ่ง สายแยกห้วยกาน BGA02VF-158',
     visualChecks: DEFAULT_PEA_VISUAL_CHECKS,
     tankDamaged: false,
     tankDamageNotes: 'สภาพตัวถังปกติ ไม่พบคราบสนิม ไม่มีรอยบุบหรือปริแตก',
@@ -204,7 +212,7 @@ export const INITIAL_INSPECTIONS: InspectionRecord[] = [
     workOrderNo: 'WO-PM68-BGA01-084',
     inspectorName: 'นายสุรชัย มั่นจิตต์',
     inspectorPosition: 'ช่างเทคนิคสายอากาศ 5',
-    inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟส.บ้านโฮ่ง',
+    inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟภ.บ้านโฮ่ง',
     approverName: 'นายสมศักดิ์ วงศ์สวรรค์',
     approverPosition: 'วิศวกรไฟฟ้า 7 (หัวหน้าแผนกบำรุงรักษา)',
     approvedDate: '2026-09-15',
@@ -213,12 +221,12 @@ export const INITIAL_INSPECTIONS: InspectionRecord[] = [
   },
   {
     id: 'INS-68-002',
-    docNumber: 'ข-2 มป.11-ป.68',
+    docNumber: 'แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง',
     transformerId: 'TR35-012428',
     transformerName: 'DCC-xx บ้านห้วยกาน(บ้านหลิม) (TR35-012428)',
     poleId: '1000001625',
     feeder: 'BGA02',
-    substationArea: 'กฟส.บ้านโฮ่ง จ.ลำพูน (สายแยกห้วยกาน BGA02VF-158)',
+    substationArea: 'กฟภ.บ้านโฮ่ง จ.ลำพูน (สายแยกห้วยกาน BGA02VF-158)',
     brand: 'EKARAT',
     serialNo: '351288',
     ratedKva: 30,
@@ -232,7 +240,7 @@ export const INITIAL_INSPECTIONS: InspectionRecord[] = [
     inspectionDate: '2026-09-20',
     inspectionTime: '13:45',
     purpose: 'routine_pm',
-    purposeDetail: 'ตรวจเช็คตามวาระระบบจ่ายไฟเกษตรกรรมบ้านห้วยกาน BGA02VF-158',
+    purposeDetail: 'ตรวจเช็กตามวาระระบบจ่ายไฟเกษตรกรรมบ้านห้วยกาน BGA02VF-158',
     visualChecks: DEFAULT_PEA_VISUAL_CHECKS.map((item) => {
       if (item.id === 'vc-03') {
         return {
@@ -320,7 +328,7 @@ export const INITIAL_INSPECTIONS: InspectionRecord[] = [
     workOrderNo: 'WO-PM68-BGA01-099',
     inspectorName: 'นายณัฐพล เจริญผล',
     inspectorPosition: 'ช่างเทคนิคสายอากาศ 4',
-    inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟส.บ้านโฮ่ง',
+    inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟภ.บ้านโฮ่ง',
     approverName: 'นายสมศักดิ์ วงศ์สวรรค์',
     approverPosition: 'วิศวกรไฟฟ้า 7 (หัวหน้าแผนกบำรุงรักษา)',
     approvedDate: '2026-09-20',

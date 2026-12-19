@@ -9,7 +9,7 @@ import {
 /**
  * สร้างเกณฑ์การประเมินมาตรฐาน กฟภ. 6 ด้านอย่างละเอียด
  * อ้างอิงระเบียบการไฟฟ้าส่วนภูมิภาคว่าด้วยการตรวจสอบและบำรุงรักษาหม้อแปลงระบบจำหน่าย พ.ศ. 2568
- * และแบบฟอร์ม ข-2 มป.11-ป.68
+ * และแบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง 19 ข้อ มาตรฐาน กฟภ.
  */
 export function generateStandardCriteriaEvaluations(data: Partial<InspectionRecord>): EvaluationCriterion[] {
   const evaluatedAt = new Date().toISOString();
@@ -30,7 +30,7 @@ export function generateStandardCriteriaEvaluations(data: Partial<InspectionReco
     visualStatus = 'fail';
     visualMeasured += ' | ตัวถังชำรุดเสียหาย/บวม';
     visualSummary = 'ตัวถังหม้อแปลงมีความเสียหายทางกายภาพร้ายแรง (ปริ บวม หรือแตกร้าว) มีความเสี่ยงต่อการเกิดอาร์กและการระเบิด';
-    visualRecommendation = 'ตามข้อ 3.6.1 หน้า 20 และแบบ มป.11 หน้า 91 เห็นควรปลดสับเปลี่ยนหม้อแปลงทันที และดำเนินการจำหน่ายพัสดุชำรุดหนัก';
+    visualRecommendation = 'ตามหลักเกณฑ์มาตรฐานการตรวจสอบหม้อแปลง กฟภ. 2568 เห็นควรปลดสับเปลี่ยนหม้อแปลงทันที และดำเนินการจำหน่ายพัสดุชำรุดหนัก';
   } else if (defectItems.length > 0) {
     visualStatus = 'fail';
     const names = defectItems.map((d) => d.name.split('.')[1] || d.name).slice(0, 2).join(', ');
@@ -43,15 +43,15 @@ export function generateStandardCriteriaEvaluations(data: Partial<InspectionReco
     visualRecommendation = 'ตามข้อ 3.5.3(1) กำหนดรอบเปลี่ยนสารดูดความชื้นซิลิก้าเจลและกวดขันขอบปะเก็นภายใน 90 วัน';
   } else {
     visualStatus = 'pass';
-    visualSummary = 'สภาพภายนอก โครงสร้างตัวถัง บุชชิ่งแรงสูง-แรงต่ำ ปะเก็น และระบบดูดความชื้นสมบูรณ์ 100% ตามเกณฑ์มาตรฐาน มป.11';
-    visualRecommendation = 'ใช้งานจ่ายไฟได้ตามปกติ ดำเนินการตรวจสภาพภายนอกตามรอบวาระ PM ประจำปี (มป.1)';
+    visualSummary = 'สภาพภายนอก โครงสร้างตัวถัง บุชชิ่งแรงสูง-แรงต่ำ ปะเก็น และระบบดูดความชื้นสมบูรณ์ 100% ตามเกณฑ์ 19 ข้อมาตรฐาน กฟภ.';
+    visualRecommendation = 'ใช้งานจ่ายไฟได้ตามปกติ ดำเนินการตรวจสภาพภายนอกตามรอบวาระ PM ประจำปี';
   }
 
   const criterion1: EvaluationCriterion = {
     id: 'visual',
     name: 'เกณฑ์ที่ 1: การตรวจสภาพภายนอกและโครงสร้างกายภาพ (Visual & Mechanical)',
     category: 'โครงสร้างและตัวถัง',
-    standardBenchmark: 'แบบฟอร์ม มป.11 ข้อ 1-15: โครงสร้างตัวถัง ครีบระบายความร้อน บุชชิ่ง HV/LV ซีลยาง และระบบดูดความชื้นสมบูรณ์ปราศจากการรั่วซึม',
+    standardBenchmark: 'แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ.: โครงสร้างตัวถัง ครีบระบายความร้อน บุชชิ่ง HV/LV ซีลยาง และระบบดูดความชื้นสมบูรณ์ปราศจากการรั่วซึม',
     measuredSummary: visualMeasured,
     status: visualStatus,
     aiSummary: visualSummary,
@@ -89,7 +89,7 @@ export function generateStandardCriteriaEvaluations(data: Partial<InspectionReco
   } else {
     groundStatus = 'pass';
     groundSummary = 'ค่าความต้านทานดินของเสิร์จอาร์เรสเตอร์และสายนิวทรัลต่ำกว่าเกณฑ์มาตรฐาน กฟภ. มีความสมบูรณ์ในการป้องกันฟ้าผ่าและเสิร์จ';
-    groundRecommendation = 'ระบบกราวด์สมบูรณ์ดีมาก ขันกวดตรวจเช็คความแน่นหนาของข้อต่อทองเหลืองตามรอบวาระ';
+    groundRecommendation = 'ระบบกราวด์สมบูรณ์ดีมาก ขันกวดตรวจเช็กความแน่นหนาของข้อต่อทองเหลืองตามรอบวาระ';
   }
 
   const criterion2: EvaluationCriterion = {
@@ -125,7 +125,7 @@ export function generateStandardCriteriaEvaluations(data: Partial<InspectionReco
   } else if (hvG1 < 100 || (pi > 0 && pi < 1.0)) {
     insStatus = 'fail';
     insSummary = `ค่าความต้านทานฉนวนไฟฟ้าต่ำมาก (${hvG1} MΩ) หรือค่า P.I. (${pi}) บ่งชี้ว่าฉนวนกระดาษและขดลวดมีความชื้นซึมลึกรุนแรง เสี่ยงต่อการ Breakdown`;
-    insRecommendation = 'ปลดแยกหม้อแปลงเพื่อนำเข้าโรงซ่อม อบไล่ความชื้นในขดลวด (Oven Drying) และตรวจเช็คสภาพขดลวดตามแบบ มป.11 หน้า 91';
+    insRecommendation = 'ปลดแยกหม้อแปลงเพื่อนำเข้าโรงซ่อม อบไล่ความชื้นในขดลวด (Oven Drying) และตรวจเช็กสภาพขดลวดตามแบบฟอร์มมาตรฐาน กฟภ.';
   } else if (hvG1 < stdInsulation || (pi > 0 && pi < 1.5)) {
     insStatus = 'warning';
     insSummary = `ค่าฉนวนไฟฟ้าต่ำกว่าเกณฑ์มาตรฐาน ณ อุณหภูมิ ${tempC}°C (วัดได้ ${hvG1} MΩ เกณฑ์ ${stdInsulation} MΩ) ฉนวนเริ่มมีความชื้นสะสม`;
@@ -202,7 +202,7 @@ export function generateStandardCriteriaEvaluations(data: Partial<InspectionReco
   if (unbHv > 3.0 || unbLv > 3.0) {
     windingStatus = 'fail';
     windingSummary = `ค่าความไม่สมดุลของความต้านทานขดลวดเกินเกณฑ์ 3.0% (HV: ${unbHv.toFixed(2)}%, LV: ${unbLv.toFixed(2)}%) มีความผิดปกติในขดลวดหรือจุดสัมผัสแท็ป`;
-    windingRecommendation = 'ตรวจสอบสวิตช์ปรับแท็ปแรงดัน (Tap Changer Switch) ขันกวดขั้วต่อ และทดสอบอัตราส่วนแรงดัน (Turns Ratio) เพื่อเช็คการลัดวงจรขดลวด';
+    windingRecommendation = 'ตรวจสอบสวิตช์ปรับแท็ปแรงดัน (Tap Changer Switch) ขันกวดขั้วต่อ และทดสอบอัตราส่วนแรงดัน (Turns Ratio) เพื่อเช็กการลัดวงจรขดลวด';
   } else if (unbHv > 2.0 || unbLv > 2.0) {
     windingStatus = 'warning';
     windingSummary = `ความไม่สมดุลของขดลวดอยู่ในช่วงเฝ้าระวัง (${Math.max(unbHv, unbLv).toFixed(2)}% เกณฑ์ ≤ 2.0%) ขดลวดอาจเริ่มมีความร้อนสะสมจุดต่อ`;

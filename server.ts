@@ -336,7 +336,12 @@ async function startServer() {
     }
     const current = readData();
     if (!current.quickFieldLogs) current.quickFieldLogs = [];
-    current.quickFieldLogs = [log, ...current.quickFieldLogs.slice(0, 49)];
+    const idx = current.quickFieldLogs.findIndex((l) => l.id === log.id);
+    if (idx >= 0) {
+      current.quickFieldLogs[idx] = { ...current.quickFieldLogs[idx], ...log };
+    } else {
+      current.quickFieldLogs = [log, ...current.quickFieldLogs.slice(0, 49)];
+    }
     writeData(current);
     res.json({ success: true, data: current.quickFieldLogs, lastUpdated: current.lastUpdated });
   });
@@ -476,7 +481,7 @@ async function startServer() {
       "measuredSummary": "...",
       "status": "pass",
       "aiSummary": "สรุปผลการประเมินทางวิศวกรรมเฉพาะเกณฑ์นี้...",
-      "aiRecommendation": "ข้อเสนอแนะและมาตรการแก้ไขเฉพาะเกณฑ์นี้ อ้างอิงระเบียบ กฟภ...."
+      "aiRecommendation": "ข้อเสนอแนะและมาตรการแก้ไขเฉพาะเกณฑ์นี้ อ้างอิงระเบียบ กฟภ."
     },
     {
       "id": "grounding",

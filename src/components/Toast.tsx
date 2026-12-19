@@ -44,7 +44,7 @@ export const Toast: React.FC = () => {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap mb-1">
           <span className="font-semibold text-sm leading-snug">{toast.message}</span>
-          <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-black/25 text-white/90">
+          <span className="text-xs font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-black/25 text-white/90">
             {toast.badge}
           </span>
         </div>

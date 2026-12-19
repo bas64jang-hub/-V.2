@@ -424,7 +424,7 @@ export const LineCutoutView: React.FC = () => {
       'รหัสฟิวส์ตัดไลน์',
       'ชื่อสายแยก',
       'เสา',
-      'ฟีดเดอร์',
+      'สายป้อน',
       'ฟิวส์เดิม',
       'ฟิวส์แนะนำ',
       'ฟิวส์ใหม่ที่เปลี่ยน',
@@ -461,7 +461,7 @@ export const LineCutoutView: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ประวัติการบันทึกค่าฟิวส์ตัดไลน์_กฟสบ้านโฮ่ง.csv`);
+    link.setAttribute('download', `ประวัติการบันทึกค่าฟิวส์ตัดไลน์_กฟภบ้านโฮ่ง.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -520,7 +520,7 @@ export const LineCutoutView: React.FC = () => {
               <Layers className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl font-bold text-slate-900">{summaryStats.totalCutouts} จุด</div>
-            <div className="text-xs text-slate-500 mt-1">ครอบคลุมทุกฟีดเดอร์หลัก</div>
+            <div className="text-xs text-slate-500 mt-1">ครอบคลุมทุกสายป้อนหลัก</div>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -573,32 +573,34 @@ export const LineCutoutView: React.FC = () => {
       </div>
 
       {/* Primary Tab Navigation: Cutout Cards vs Saved Calculation History */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200/90 shadow-xs">
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveMainTab('cutouts')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap min-h-[42px] ${
               activeMainTab === 'cutouts'
                 ? 'bg-amber-600 text-white shadow-xs font-bold'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            <span>ผังรายการฟิวส์ตัดไลน์ ({lineCutouts.length} จุด)</span>
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="sm:hidden">ฟิวส์ตัดไลน์ ({lineCutouts.length})</span>
+            <span className="hidden sm:inline">ผังรายการฟิวส์ตัดไลน์ ({lineCutouts.length} จุด)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveMainTab('history')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap min-h-[42px] ${
               activeMainTab === 'history'
                 ? 'bg-amber-600 text-white shadow-xs font-bold'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <History className="w-4 h-4" />
-            <span>ประวัติการบันทึกค่า &amp; ผลคำนวณ ({lineCutoutRecords.length} รายการ)</span>
+            <History className="w-4 h-4 shrink-0" />
+            <span className="sm:hidden">ประวัติบันทึก ({lineCutoutRecords.length})</span>
+            <span className="hidden sm:inline">ประวัติการบันทึกค่า &amp; ผลคำนวณ ({lineCutoutRecords.length} รายการ)</span>
           </button>
         </div>
 
@@ -625,25 +627,25 @@ export const LineCutoutView: React.FC = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="ค้นหาฟิวส์ตัดไลน์ (รหัส, ชื่อสายแยก, รหัสเสา, ฟีดเดอร์)..."
+                placeholder="ค้นหาฟิวส์ตัดไลน์ (รหัส, ชื่อสายแยก, รหัสเสา, BGA/CEA)..."
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 transition-colors"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               {/* Feeder Filter */}
               <select
                 value={feederFilter}
                 onChange={(e) => setFeederFilter(e.target.value)}
                 className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30"
               >
-                <option value="ALL">ทุกลายฟีดเดอร์ (Feeder)</option>
-                <option value="BGA01">ฟีดเดอร์ BGA01 (ชนบท)</option>
-                <option value="BGA02">ฟีดเดอร์ BGA02 (ชนบท)</option>
-                <option value="BGA04">ฟีดเดอร์ BGA04 (เทศบาล)</option>
-                <option value="CEA04">ฟีดเดอร์ CEA04 (เทศบาล)</option>
-                <option value="CEA05">ฟีดเดอร์ CEA05 (เทศบาล)</option>
-                <option value="CEA07">ฟีดเดอร์ CEA07 (เทศบาล)</option>
+                <option value="ALL">ทุกสายป้อน (Feeder)</option>
+                <option value="BGA01">BGA01 (ชนบท)</option>
+                <option value="BGA02">BGA02 (ชนบท)</option>
+                <option value="BGA04">BGA04 (เทศบาล)</option>
+                <option value="CEA04">CEA04 (เทศบาล)</option>
+                <option value="CEA05">CEA05 (เทศบาล)</option>
+                <option value="CEA07">CEA07 (เทศบาล)</option>
               </select>
 
               {/* Status Filter */}
@@ -660,7 +662,7 @@ export const LineCutoutView: React.FC = () => {
           </div>
 
           {/* Grid of Line Cutouts */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 min-[1380px]:grid-cols-3 gap-3.5 sm:gap-4">
             {filteredCutouts.map((lc) => {
               const calc = cutoutCalculations.get(lc.id);
               const isUndersized = calc?.statusVsInstalled === 'undersized';
@@ -765,7 +767,7 @@ export const LineCutoutView: React.FC = () => {
                     {/* Fuse comparison strip */}
                     <div className="mt-3 flex items-center justify-between p-2.5 rounded-xl border border-slate-200/90 bg-white">
                       <div>
-                        <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+                        <div className="text-xs text-slate-500 uppercase tracking-wider font-semibold">
                           ฟิวส์ติดตั้งเดิม
                         </div>
                         <div className="font-mono font-bold text-slate-800 text-sm">
@@ -776,7 +778,7 @@ export const LineCutoutView: React.FC = () => {
                       <ArrowRight className="w-4 h-4 text-slate-400" />
 
                       <div className="text-right">
-                        <div className="text-[10px] text-amber-700 uppercase tracking-wider font-semibold">
+                        <div className="text-xs text-amber-700 uppercase tracking-wider font-semibold">
                           ฟิวส์คำนวณใหม่
                         </div>
                         <div
@@ -806,7 +808,7 @@ export const LineCutoutView: React.FC = () => {
             <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
               <Layers className="w-12 h-12 mx-auto text-slate-400 mb-3" />
               <h3 className="text-base font-bold text-slate-800">ไม่พบฟิวส์ตัดไลน์ตามเงื่อนไขที่ค้นหา</h3>
-              <p className="text-sm text-slate-500 mt-1">ลองเปลี่ยนคำค้นหา หรือเลือกตัวกรองฟีดเดอร์ใหม่</p>
+              <p className="text-sm text-slate-500 mt-1">ลองเปลี่ยนคำค้นหา หรือเลือกตัวกรองสายป้อนใหม่</p>
               <button
                 onClick={() => {
                   setSearchTerm('');
@@ -893,11 +895,11 @@ export const LineCutoutView: React.FC = () => {
                       <td className="py-3 px-3.5">
                         <div className="font-mono font-bold text-amber-800">{r.cutoutId}</div>
                         <div className="text-slate-700 font-medium truncate max-w-[200px]">{r.cutoutName}</div>
-                        <div className="text-[10px] text-slate-400">เสา: {r.poleId} | {r.feeder}</div>
+                        <div className="text-xs text-slate-400">เสา: {r.poleId} | {r.feeder}</div>
                       </td>
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
                             r.actionType === 'fuse_replacement'
                               ? 'bg-amber-100 text-amber-800 border border-amber-300'
                               : r.actionType === 'routine_survey'
@@ -929,7 +931,7 @@ export const LineCutoutView: React.FC = () => {
                       </td>
                       <td className="py-3 px-3.5 text-right font-mono whitespace-nowrap">
                         <div className="font-bold text-slate-900">{r.totalLoadKva?.toFixed(1) || '-'} kVA</div>
-                        <div className="text-[10px] text-slate-400">({r.totalConnectedKva} kVA รวม)</div>
+                        <div className="text-xs text-slate-400">({r.totalConnectedKva} kVA รวม)</div>
                       </td>
                       <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
                         {r.actualLoadCurrent?.toFixed(1) || '-'} A
@@ -1098,7 +1100,7 @@ export const LineCutoutView: React.FC = () => {
                         onChange={(e) => setCustomDiversity(parseFloat(e.target.value))}
                         className="w-full accent-amber-600 cursor-pointer"
                       />
-                      <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                      <div className="flex justify-between text-xs text-slate-400 mt-0.5">
                         <span>0.60 (โหลดสลับเวลา)</span>
                         <span>0.80 (เกณฑ์ กฟภ.)</span>
                         <span>1.00 (พีคพร้อมกัน)</span>
@@ -1181,14 +1183,14 @@ export const LineCutoutView: React.FC = () => {
 
                   <div className="flex items-center gap-4 shrink-0 bg-amber-50 p-3 rounded-xl border border-amber-200">
                     <div className="text-center">
-                      <div className="text-[10px] text-slate-500 uppercase font-semibold">ฟิวส์เดิมที่เสา</div>
+                      <div className="text-xs text-slate-500 uppercase font-semibold">ฟิวส์เดิมที่เสา</div>
                       <div className="text-base font-mono font-bold text-slate-700">
                         {activeCutout.installedFuse}
                       </div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-amber-600" />
                     <div className="text-center">
-                      <div className="text-[10px] text-amber-700 uppercase font-semibold">ฟิวส์ตัดไลน์ใหม่</div>
+                      <div className="text-xs text-amber-700 uppercase font-semibold">ฟิวส์ตัดไลน์ใหม่</div>
                       <div className="text-xl font-mono font-extrabold text-amber-800">
                         {activeCalculation.recommendedFuseTag}
                       </div>
@@ -1274,10 +1276,10 @@ export const LineCutoutView: React.FC = () => {
                                 <div className="font-bold text-slate-900">
                                   {t.loadKva} kVA
                                   {isSimulated && (
-                                    <span className="ml-1 text-[10px] text-amber-600 font-medium">(จำลอง)</span>
+                                    <span className="ml-1 text-xs text-amber-600 font-medium">(จำลอง)</span>
                                   )}
                                 </div>
-                                <div className="text-[10px] text-slate-400">{t.loadKw} kW</div>
+                                <div className="text-xs text-slate-400">{t.loadKw} kW</div>
                               </td>
                               <td className="py-2.5 px-3 text-right">
                                 <span
@@ -1297,7 +1299,7 @@ export const LineCutoutView: React.FC = () => {
                               </td>
                               <td className="py-2.5 px-3">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
                                     t.status === 'normal'
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : t.status === 'warning'
@@ -1548,7 +1550,7 @@ export const LineCutoutView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">ฟีดเดอร์:</label>
+                  <label className="block font-semibold mb-1">สายป้อน (Feeder):</label>
                   <input
                     type="text"
                     value={editFeeder}

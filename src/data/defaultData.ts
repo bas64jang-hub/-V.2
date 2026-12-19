@@ -28,9 +28,9 @@ export const DEFAULT_ACCOUNTS: AccountRecord[] = [
     name: 'นายสมศักดิ์ มั่นคง',
     role: 'Transformer Editor',
     position: 'วิศวกรไฟฟ้า 6',
-    dept: 'กฟภ. เขต 3 (ภาคตะวันออกเฉียงเหนือ) นครราชสีมา',
+    dept: 'กฟภ.บ้านโฮ่ง จังหวัดลำพูน (กฟภ. เขต 1 เชียงใหม่)',
     status: 'approved',
-    reason: 'สำรวจและปรับสมดุลโหลดหม้อแปลง 500 kVA นิคมสุรนารี',
+    reason: 'สำรวจและปรับสมดุลโหลดหม้อแปลง 500 kVA พื้นที่ ต.ป่าพลู อ.บ้านโฮ่ง จ.ลำพูน',
     timeText: 'อนุมัติโดย Super Admin เมื่อสักครู่',
     pass: 'Admin@2024',
     otp: '784912',
@@ -106,7 +106,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
   {
     id: '4',
     timestamp: '30 นาทีที่แล้ว',
-    message: 'TR39-000925: สัญญาณตรวจวัด 3 เฟส สมดุลปกติ ฟีดเดอร์ BGA02',
+    message: 'TR39-000925: สัญญาณตรวจวัด 3 เฟส สมดุลปกติ BGA02',
     type: 'info'
   }
 ];

@@ -44,6 +44,22 @@ const LINE_CUTOUT_RECORDS_COL = 'lineCutoutRecords';
 const QUICK_FIELD_LOGS_COL = 'quickFieldLogs';
 const TRANSFORMER_INCIDENTS_COL = 'transformerIncidents';
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        clean[k] = stripUndefined(v);
+      }
+    }
+    return clean as T;
+  }
+  return value;
+}
+
 /**
  * Real-time listener for all transformers.
  * Fires instantly across all devices whenever any transformer is added, edited, or deleted.
@@ -77,7 +93,7 @@ export function subscribeToTransformers(
  */
 export async function saveTransformerToFirestore(transformer: Transformer): Promise<void> {
   const docRef = doc(db, TRANSFORMERS_COL, transformer.id);
-  await setDoc(docRef, transformer, { merge: true });
+  await setDoc(docRef, stripUndefined(transformer), { merge: true });
 }
 
 /**
@@ -190,7 +206,7 @@ export function subscribeToAccounts(
 
 export async function saveAccountToFirestore(account: AccountRecord): Promise<void> {
   const docRef = doc(db, ACCOUNTS_COL, String(account.id));
-  await setDoc(docRef, account, { merge: true });
+  await setDoc(docRef, stripUndefined(account), { merge: true });
 }
 
 export async function updateAccountInFirestore(
@@ -198,7 +214,7 @@ export async function updateAccountInFirestore(
   partial: Partial<AccountRecord>
 ): Promise<void> {
   const docRef = doc(db, ACCOUNTS_COL, String(id));
-  await setDoc(docRef, partial, { merge: true });
+  await setDoc(docRef, stripUndefined(partial), { merge: true });
 }
 
 export async function seedInitialAccountsIfEmpty(
@@ -250,11 +266,11 @@ export function subscribeToAuditLogs(
 
 export async function addAuditLogToFirestore(log: AuditLogItem): Promise<void> {
   const docRef = doc(db, AUDIT_LOGS_COL, String(log.id));
-  await setDoc(docRef, log);
+  await setDoc(docRef, stripUndefined(log));
 }
 
 /**
- * Real-time listener for inspections (Form ข-2 มป.11-ป.68)
+ * Real-time listener for inspections (แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ.)
  */
 export function subscribeToInspections(
   onUpdate: (inspections: InspectionRecord[]) => void,
@@ -280,7 +296,7 @@ export function subscribeToInspections(
 
 export async function saveInspectionToFirestore(inspection: InspectionRecord): Promise<void> {
   const docRef = doc(db, INSPECTIONS_COL, inspection.id);
-  await setDoc(docRef, inspection, { merge: true });
+  await setDoc(docRef, stripUndefined(inspection), { merge: true });
 }
 
 export async function deleteInspectionFromFirestore(id: string): Promise<void> {
@@ -337,7 +353,7 @@ export function subscribeToLineCutoutRecords(
 
 export async function saveLineCutoutRecordToFirestore(record: LineCutoutRecord): Promise<void> {
   const docRef = doc(db, LINE_CUTOUT_RECORDS_COL, record.id);
-  await setDoc(docRef, record, { merge: true });
+  await setDoc(docRef, stripUndefined(record), { merge: true });
 }
 
 export async function deleteLineCutoutRecordFromFirestore(id: string): Promise<void> {
@@ -394,7 +410,7 @@ export function subscribeToQuickFieldLogs(
 
 export async function saveQuickFieldLogToFirestore(log: QuickFieldLog): Promise<void> {
   const docRef = doc(db, QUICK_FIELD_LOGS_COL, log.id);
-  await setDoc(docRef, log, { merge: true });
+  await setDoc(docRef, stripUndefined(log), { merge: true });
 }
 
 export async function deleteQuickFieldLogFromFirestore(id: string): Promise<void> {
@@ -452,7 +468,7 @@ export function subscribeToTransformerIncidents(
 
 export async function saveTransformerIncidentToFirestore(incident: TransformerIncidentLog): Promise<void> {
   const docRef = doc(db, TRANSFORMER_INCIDENTS_COL, incident.id);
-  await setDoc(docRef, incident, { merge: true });
+  await setDoc(docRef, stripUndefined(incident), { merge: true });
 }
 
 export async function deleteTransformerIncidentFromFirestore(id: string): Promise<void> {

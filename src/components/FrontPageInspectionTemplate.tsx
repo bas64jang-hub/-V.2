@@ -88,12 +88,12 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
 
     return {
       id: `INS-68-${trId.replace(/[^a-zA-Z0-9]/g, '')}`,
-      docNumber: 'ข-2 มป.11-ป.68',
+      docNumber: 'แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง',
       transformerId: trId,
       transformerName: tr?.name || 'หม้อแปลงไฟฟ้า กฟภ.',
       poleId: tr?.poleId || '1000001430',
       feeder: 'BGA02',
-      substationArea: tr?.area || 'กฟส.บ้านโฮ่ง จ.ลำพูน (ฟีดเดอร์ BGA02)',
+      substationArea: tr?.area || 'กฟภ.บ้านโฮ่ง จ.ลำพูน (BGA02)',
       brand: 'Ekarat',
       serialNo: `SN-${trId}`,
       ratedKva: kva,
@@ -107,7 +107,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
       inspectionDate: today,
       inspectionTime: nowTime,
       purpose: 'routine_pm',
-      purposeDetail: 'การตรวจสอบและทดสอบบำรุงรักษาตามวาระประจำปี 2568 ตามเกณฑ์มาตรฐาน กฟภ. มป.11',
+      purposeDetail: 'การตรวจสอบและทดสอบบำรุงรักษาตามวาระประจำปี 2568 ตามเกณฑ์ 19 ข้อมาตรฐาน กฟภ.',
       visualChecks: DEFAULT_VISUAL_CHECKS.map((c) => ({ ...c, status: 'good' })),
       insulationTest: {
         testVoltage: '2500V',
@@ -166,11 +166,11 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
       summaryNotes: 'หม้อแปลงอยู่ในสภาพปกติสมบูรณ์ ผ่านเกณฑ์มาตรฐาน กฟภ. (Rev.4-68) ทุกข้อ ฉนวนไฟฟ้าและน้ำมันคุณภาพดี',
       actionItems: 'บันทึกข้อมูลเข้าระบบ BISME กฟภ. และนัดหมายตรวจสอบครั้งต่อไปตามรอบ 12 เดือน',
       workOrderNo: `WO-PM68-${trId.replace(/[^0-9]/g, '').slice(-3) || '001'}`,
-      inspectorName: userName || 'นายสุรชัย มั่นจิตต์ (ช่างเทคนิค กฟส.บ้านโฮ่ง)',
+      inspectorName: userName || 'นายสุรชัย มั่นจิตต์ (ช่างเทคนิค กฟภ.บ้านโฮ่ง)',
       inspectorPosition: 'ช่างเทคนิคสายอากาศ 5',
-      inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟส.บ้านโฮ่ง',
+      inspectorDept: 'แผนกปฏิบัติการและบำรุงรักษา (ผบห.) กฟภ.บ้านโฮ่ง',
       approverName: 'นายสมศักดิ์ วงศ์สวรรค์ (วิศวกรไฟฟ้า 7)',
-      approverPosition: 'หัวหน้าแผนกบำรุงรักษา กฟส.บ้านโฮ่ง',
+      approverPosition: 'หัวหน้าแผนกบำรุงรักษา กฟภ.บ้านโฮ่ง',
       approvedDate: today,
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -238,7 +238,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
       updatedAt: Date.now(),
     };
     saveInspection(updated);
-    showToast(`บันทึกแบบฟอร์มตรวจสอบ มป.11 สำหรับหม้อแปลง ${record.transformerId} สำเร็จ`, 'SAVE_OK', 'success');
+    showToast(`บันทึกแบบฟอร์มตรวจสอบ 19 ข้อมาตรฐาน กฟภ. สำหรับหม้อแปลง ${record.transformerId} สำเร็จ`, 'SAVE_OK', 'success');
   };
 
   // Quick print handler
@@ -249,7 +249,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
   // Reset to default
   const handleReset = () => {
     setRecord(buildDefaultRecord(currentTransformer, currentUser?.name));
-    showToast(`รีเซ็ตค่าแบบบันทึก มป.11 ของ ${activeTrId} เป็นค่ามาตรฐาน กฟภ. เรียบร้อย`, 'RESET_OK', 'info');
+    showToast(`รีเซ็ตค่าแบบบันทึก 19 ข้อมาตรฐาน กฟภ. ของ ${activeTrId} เรียบร้อย`, 'RESET_OK', 'info');
   };
 
   return (
@@ -263,14 +263,14 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 border border-teal-300">
-                แบบฟอร์ม กฟภ. ข-2 มป.11-ป.68
+                แบบฟอร์มมาตรฐาน กฟภ. 2568
               </span>
               <span className="text-xs font-semibold text-slate-500">
                 การไฟฟ้าส่วนภูมิภาค (PEA)
               </span>
               <span className="text-slate-300 hidden sm:inline">•</span>
               <span className="text-xs font-bold text-slate-700">
-                กฟส.บ้านโฮ่ง จ.ลำพูน (ฟีดเดอร์ BGA02)
+                กฟภ.บ้านโฮ่ง จ.ลำพูน (BGA02)
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tracking-tight">
@@ -290,7 +290,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
             title="บันทึกผลการตรวจสอบลงฐานข้อมูล"
           >
             <Save className="w-4 h-4" />
-            <span>บันทึกผล มป.11</span>
+            <span>บันทึกผลการตรวจสอบ</span>
           </button>
 
           <button
@@ -315,7 +315,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
             <button
               onClick={onOpenFullModule}
               className="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-teal-200 transition-colors cursor-pointer"
-              title="เปิดโมดูล มป.11 เต็มรูปแบบ"
+              title="เปิดโมดูลการตรวจบำรุงรักษาเต็มรูปแบบ"
             >
               <span>โมดูลเต็ม</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -329,7 +329,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
         <div className="flex items-center justify-between text-xs text-slate-600">
           <span className="font-bold text-slate-900 flex items-center gap-1.5 text-sm">
             <Layers className="w-4 h-4 text-[#006948]" />
-            <span>เลือกหม้อแปลงที่ต้องการบันทึกการตรวจสอบ ({transformers.length} เครื่อง ในฟีดเดอร์ BGA02):</span>
+            <span>เลือกหม้อแปลงที่ต้องการบันทึกการตรวจสอบ ({transformers.length} เครื่อง ใน BGA02):</span>
           </span>
           <span className="text-slate-500 font-medium">คลิกเพื่อสลับหม้อแปลง</span>
         </div>
@@ -850,7 +850,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
         {/* Bottom Action Footer */}
         <div className="pt-4 mt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="text-xs text-slate-500">
-            เอกสารแบบฟอร์ม ข-2 มป.11-ป.68 ได้รับการรองรับโดยมาตรฐาน กฟภ. ระบบจำหน่ายไฟฟ้า
+            เอกสารแบบฟอร์มผลการตรวจสอบและบำรุงรักษา ได้รับการรับรองตามระเบียบและมาตรฐาน กฟภ. ระบบจำหน่ายไฟฟ้า
           </span>
 
           <div className="flex items-center gap-2">
@@ -859,7 +859,7 @@ export const FrontPageInspectionTemplate: React.FC<FrontPageInspectionTemplatePr
               className="px-5 py-2.5 rounded-xl bg-[#006948] hover:bg-[#005238] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              <span>บันทึกผลการตรวจสอบ มป.11</span>
+              <span>บันทึกผลการตรวจสอบ (19 ข้อ)</span>
             </button>
 
             <button

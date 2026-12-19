@@ -1,13 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { useTransformers } from '../context/TransformerContext';
-import { QuickFieldLog, LineCutoutRecord, OperationalStatus } from '../types';
-import { STANDARD_FUSE_SIZES } from '../data/defaultData';
+import { QuickFieldLog, LineCutoutRecord, OperationalStatus, FieldPhoto } from '../types';
+import { FieldPhotoUploader } from './FieldPhotoUploader';
 import {
   X,
   Zap,
   Layers,
   Save,
-  CheckCircle2,
   AlertTriangle,
   ClipboardCheck,
   User,
@@ -15,8 +14,7 @@ import {
   Thermometer,
   Droplet,
   Clock,
-  Sparkles,
-  ChevronRight,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface QuickFieldLogModalProps {
@@ -38,6 +36,7 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     saveQuickFieldLog,
     saveLineCutoutRecord,
     currentUser,
+    userRole,
     showToast,
   } = useTransformers();
 
@@ -45,7 +44,23 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     initialTargetType === 'linecutout' ? 'linecutout' : 'transformer'
   );
 
-  // Engineer name default
+  // Field Photos state
+  const [trPhotos, setTrPhotos] = useState<FieldPhoto[]>([]);
+  const [lcPhotos, setLcPhotos] = useState<FieldPhoto[]>([]);
+  const [issuePhotos, setIssuePhotos] = useState<FieldPhoto[]>([]);
+
+  // Approval workflow state (Strictly Admin / Superadmin only)
+  const isSuperOrAdmin = userRole === 'admin' || userRole === 'superadmin';
+  const [directApprove, setDirectApprove] = useState<boolean>(isSuperOrAdmin);
+  const [approverTitle, setApproverTitle] = useState<string>(
+    userRole === 'superadmin' ? 'ซูเปอร์แอดมิน (Superadmin)' : 'ผู้ดูแลระบบ (Admin)'
+  );
+
+  React.useEffect(() => {
+    setDirectApprove(isSuperOrAdmin);
+    setApproverTitle(userRole === 'superadmin' ? 'ซูเปอร์แอดมิน (Superadmin)' : 'ผู้ดูแลระบบ (Admin)');
+  }, [userRole, isSuperOrAdmin]);
+
   const defaultEngineer = currentUser?.name || 'นายสุรชัย มั่นจิตต์ (ช่างเทคนิค 5)';
   const [engineerName, setEngineerName] = useState(defaultEngineer);
 
@@ -61,19 +76,17 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     return transformers.find((t) => t.id === selectedTrId) || transformers[0];
   }, [selectedTrId, transformers]);
 
-  // Electrical measurement inputs
   const [currentA, setCurrentA] = useState<string>('210');
   const [currentB, setCurrentB] = useState<string>('215');
   const [currentC, setCurrentC] = useState<string>('205');
   const [currentN, setCurrentN] = useState<string>('18');
-  const [voltageAvg, setVoltageAvg] = useState<string>('400');
+  const [voltageAvg] = useState<string>('400');
   const [tempC, setTempC] = useState<string>('52');
   const [oilPercent, setOilPercent] = useState<string>('95');
   const [installedFuse, setInstalledFuse] = useState<string>(selectedTransformer?.fuse || '15T Type K');
   const [trStatus, setTrStatus] = useState<OperationalStatus>('normal');
   const [trNotes, setTrNotes] = useState<string>('ตรวจสอบวัดค่ากระแสประจำรอบ โหลดสมดุลปกติ อุณหภูมิอยู่ในเกณฑ์ปลอดภัย');
 
-  // Sync default fuse when transformer changes
   React.useEffect(() => {
     if (selectedTransformer) {
       setInstalledFuse(selectedTransformer.fuse || '15T Type K');
@@ -82,7 +95,6 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     }
   }, [selectedTransformer?.id]);
 
-  // Derived calculations for transformer
   const calcMetrics = useMemo(() => {
     const ia = parseFloat(currentA) || 0;
     const ib = parseFloat(currentB) || 0;
@@ -90,12 +102,10 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     const v = parseFloat(voltageAvg) || 400;
     const iAvg = (ia + ib + ic) / 3;
 
-    // kVA = sqrt(3) * V * I_avg / 1000
     const calcKva = Math.round(((Math.sqrt(3) * v * iAvg) / 1000) * 10) / 10;
     const ratedKva = selectedTransformer?.kva || 250;
     const percent = ratedKva > 0 ? Math.round((calcKva / ratedKva) * 100 * 10) / 10 : 0;
 
-    // Max deviation for unbalance %
     const maxDev = Math.max(Math.abs(ia - iAvg), Math.abs(ib - iAvg), Math.abs(ic - iAvg));
     const unbalancePercent = iAvg > 0 ? Math.round((maxDev / iAvg) * 100 * 10) / 10 : 0;
 
@@ -128,7 +138,7 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
   const [lcMultiplier, setLcMultiplier] = useState<number>(1.75);
   const [lcMeasuredCurrent, setLcMeasuredCurrent] = useState<string>('16.8');
   const [lcNotes, setLcNotes] = useState<string>(
-    'บันทึกค่าผลการตรวจสอบฟิวส์ตัดไลน์สายสาขา ปรับขนาด Fuse Link ให้สอดคล้องกับโหลดจริง'
+    'บันทึกค่าผลการตรวจสอบฟิวส์ตัดไลน์สายสาขา ปรับขนาดฟิวส์ลิงก์ให้สอดคล้องกับโหลดจริง'
   );
 
   React.useEffect(() => {
@@ -144,17 +154,18 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
   const [issueType, setIssueType] = useState<string>('เสียงอาร์ก / โคโรนาผิดปกติ');
   const [issueTargetId, setIssueTargetId] = useState<string>(selectedTrId);
   const [issueSeverity, setIssueSeverity] = useState<OperationalStatus>('warning');
-  const [issueNotes, setIssueNotes] = useState<string>('พบเสียงอาร์กบริเวณดรอปเอาท์ฟิวส์และขั้วต่อแรงสูงช่วงมีความชื้น');
+  const [issueNotes, setIssueNotes] = useState<string>('พบเสียงอาร์กบริเวณดรอปเอาต์ฟิวส์และขั้วต่อแรงสูงช่วงมีความชื้น');
 
   if (!isOpen) return null;
 
-  // Handle saving transformer log
   const handleSaveTransformerLog = () => {
     if (!selectedTransformer) return;
 
     const today = new Date().toISOString().split('T')[0];
     const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const nowFull = `${today} ${nowTime}`;
     const logId = `QFL-${Date.now().toString().slice(-6)}`;
+    const isApproved = directApprove && isSuperOrAdmin;
 
     const newLog: QuickFieldLog = {
       id: logId,
@@ -178,13 +189,22 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
       installedFuse,
       status: trStatus,
       notes: trNotes.trim(),
+      images: trPhotos,
+      approvalStatus: isApproved ? 'approved' : 'pending',
+      approvedBy: isApproved ? (currentUser?.name || 'ผู้ดูแลระบบ กฟภ.') : undefined,
+      approverRole: isApproved ? approverTitle : undefined,
+      approvedAt: isApproved ? nowFull : undefined,
+      approvalNotes: isApproved
+        ? 'ตรวจสอบหลักฐานภาพถ่ายหน้างานและอนุมัติเผยแพร่สาธารณะทันที'
+        : 'รอการตรวจสอบและอนุมัติจากผู้ดูแลระบบ',
+      publicBroadcast: isApproved,
+      broadcastAt: isApproved ? nowFull : undefined,
     };
 
     saveQuickFieldLog(newLog);
     onClose();
   };
 
-  // Handle saving line cutout record
   const handleSaveLineCutoutRecord = () => {
     if (!selectedCutout) return;
 
@@ -192,7 +212,6 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     const recordId = `LCR-${Date.now().toString().slice(-6)}`;
 
-    // Transformers belonging to this cutout
     const connectedTransformers = transformers.filter((t) => t.lineCutoutId === selectedCutout.id);
     const totalConnectedKva = connectedTransformers.reduce((sum, t) => sum + t.kva, 0);
     const totalLoadKva = connectedTransformers.reduce((sum, t) => sum + t.loadKva, 0);
@@ -228,11 +247,12 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
     onClose();
   };
 
-  // Handle saving quick issue
   const handleSaveIssue = () => {
     const today = new Date().toISOString().split('T')[0];
     const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const nowFull = `${today} ${nowTime}`;
     const logId = `ISSUE-${Date.now().toString().slice(-6)}`;
+    const isApproved = directApprove && isSuperOrAdmin;
 
     const targetTr = transformers.find((t) => t.id === issueTargetId) || transformers[0];
 
@@ -248,6 +268,16 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
       engineerName: engineerName.trim() || 'ช่างเทคนิค กฟภ.',
       status: issueSeverity,
       notes: `[แจ้งเหตุ: ${issueType}] ${issueNotes.trim()}`,
+      images: issuePhotos,
+      approvalStatus: isApproved ? 'approved' : 'pending',
+      approvedBy: isApproved ? (currentUser?.name || 'ผู้ดูแลระบบ กฟภ.') : undefined,
+      approverRole: isApproved ? approverTitle : undefined,
+      approvedAt: isApproved ? nowFull : undefined,
+      approvalNotes: isApproved
+        ? 'อนุมัติรายงานปัญหาและส่งต่อทีมแก้ไขทันที'
+        : 'รอการตรวจสอบและอนุมัติจากผู้ดูแลระบบ',
+      publicBroadcast: isApproved,
+      broadcastAt: isApproved ? nowFull : undefined,
     };
 
     saveQuickFieldLog(newLog);
@@ -256,223 +286,223 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Modal Header */}
-        <div className="bg-gradient-to-r from-emerald-800 to-teal-900 text-white p-4 sm:p-5 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white shrink-0">
-              <ClipboardCheck className="w-5 h-5 text-amber-300" />
+    <div
+      className="fixed inset-0 z-60 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Clean Calm Header */}
+        <div className="bg-white px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#006948] shrink-0">
+              <ClipboardCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30">
-                  FIELD LOGGER v4.2
-                </span>
-                <span className="text-xs text-emerald-200">• ซิงก์ฐานข้อมูลกลาง &amp; Firestore ทันที</span>
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate mt-0.5">
-                บันทึกค่าพารามิเตอร์หน้างาน (Quick Value Logger)
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                บันทึกค่าพารามิเตอร์หน้างาน
               </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                บันทึกค่ากระแส โหลด ฟิวส์ตัดไลน์ และแจ้งความผิดปกติพร้อมภาพถ่ายหลักฐาน
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-emerald-200 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-            aria-label="Close dialog"
+            className="w-9 h-9 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="bg-slate-100 p-2 border-b border-slate-200 flex gap-1.5 shrink-0 overflow-x-auto text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('transformer')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-              activeTab === 'transformer'
-                ? 'bg-white text-emerald-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-            }`}
-          >
-            <Zap className={`w-4 h-4 ${activeTab === 'transformer' ? 'text-emerald-700' : 'text-slate-400'}`} />
-            <span>1. โหลด &amp; กระแสหม้อแปลง</span>
-          </button>
+        {/* Clean Segmented Tab Switcher */}
+        <div className="bg-slate-50/90 px-4 sm:px-6 py-2.5 border-b border-slate-200 shrink-0 overflow-x-auto">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-200/60 rounded-xl min-w-full sm:min-w-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('transformer')}
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer min-h-[40px] ${
+                activeTab === 'transformer'
+                  ? 'bg-white text-[#006948] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Zap className="w-4 h-4 shrink-0" />
+              <span>โหลดและกระแสหม้อแปลง</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('linecutout')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-              activeTab === 'linecutout'
-                ? 'bg-white text-amber-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-            }`}
-          >
-            <Layers className={`w-4 h-4 ${activeTab === 'linecutout' ? 'text-amber-700' : 'text-slate-400'}`} />
-            <span>2. ฟิวส์ตัดไลน์สายสาขา</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('linecutout')}
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer min-h-[40px] ${
+                activeTab === 'linecutout'
+                  ? 'bg-white text-amber-800 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Layers className="w-4 h-4 shrink-0" />
+              <span>ฟิวส์ตัดไลน์สายสาขา</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('quick_issue')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-              activeTab === 'quick_issue'
-                ? 'bg-white text-rose-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-            }`}
-          >
-            <AlertTriangle className={`w-4 h-4 ${activeTab === 'quick_issue' ? 'text-rose-600' : 'text-slate-400'}`} />
-            <span>3. แจ้งปัญหา/ความผิดปกติ</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('quick_issue')}
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer min-h-[40px] ${
+                activeTab === 'quick_issue'
+                  ? 'bg-white text-rose-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>แจ้งความผิดปกติ</span>
+            </button>
+          </div>
         </div>
 
-        {/* Global Inspector field */}
-        <div className="px-4 sm:px-6 py-2.5 bg-emerald-50/50 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-700">
-            <User className="w-3.5 h-3.5 text-emerald-700" />
-            <span className="font-semibold">ผู้บันทึกข้อมูลหน้างาน:</span>
+        {/* Inspector Identity Strip */}
+        <div className="px-5 sm:px-6 py-3 bg-emerald-50/40 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 text-sm text-slate-700">
+            <User className="w-4 h-4 text-[#006948] shrink-0" />
+            <span className="font-semibold">ผู้บันทึกข้อมูลหน้างาน</span>
           </div>
           <input
             type="text"
             value={engineerName}
             onChange={(e) => setEngineerName(e.target.value)}
             placeholder="ชื่อ-สกุล ช่างผู้ตรวจสอบ / ตำแหน่ง"
-            className="px-3 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 w-full sm:w-72"
+            className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15 w-full sm:w-80"
           />
         </div>
 
-        {/* Modal Body */}
-        <div className="overflow-y-auto p-4 sm:p-6 space-y-5 flex-1">
+        {/* Scrollable Modal Body */}
+        <div className="overflow-y-auto p-5 sm:p-6 space-y-6 flex-1">
           {/* ================= TAB 1: TRANSFORMER MEASUREMENT ================= */}
           {activeTab === 'transformer' && (
-            <div className="space-y-4">
-              {/* Select Transformer */}
+            <div className="space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  เลือกหม้อแปลงที่เข้าตรวจวัดค่า (Select Transformer):
+                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                  เลือกหม้อแปลงที่เข้าตรวจวัดค่า
                 </label>
                 <select
                   value={selectedTrId}
                   onChange={(e) => setSelectedTrId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                 >
                   {transformers.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.id} - {t.name} (เสา {t.poleId} | {t.kva} kVA | {t.area})
+                      {t.id} — {t.name} (เสา {t.poleId} · {t.kva} kVA)
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Current Transformer Snapshot Card */}
               {selectedTransformer && (
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="py-3 px-4 rounded-xl bg-slate-50 border border-slate-200/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                   <div>
-                    <span className="text-[10px] text-slate-500 font-semibold block">พิกัดหม้อแปลง</span>
-                    <span className="font-mono font-bold text-slate-900 text-sm">{selectedTransformer.kva} kVA</span>
+                    <span className="text-xs text-slate-500 block">พิกัดหม้อแปลง</span>
+                    <span className="font-mono font-bold text-slate-900 tabular-nums">{selectedTransformer.kva} kVA</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 font-semibold block">รหัสเสาไฟ</span>
-                    <span className="font-mono text-slate-800">{selectedTransformer.poleId}</span>
+                    <span className="text-xs text-slate-500 block">รหัสเสาไฟ</span>
+                    <span className="font-mono font-semibold text-slate-800 tabular-nums">{selectedTransformer.poleId}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 font-semibold block">แรงดันระบบ</span>
-                    <span className="text-slate-800">{selectedTransformer.voltage}</span>
+                    <span className="text-xs text-slate-500 block">แรงดันระบบ</span>
+                    <span className="font-medium text-slate-800">{selectedTransformer.voltage}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 font-semibold block">ฟิวส์ติดตั้งเดิม</span>
-                    <span className="font-mono font-bold text-emerald-800">{selectedTransformer.fuse}</span>
+                    <span className="text-xs text-slate-500 block">ฟิวส์ติดตั้งเดิม</span>
+                    <span className="font-mono font-bold text-[#006948]">{selectedTransformer.fuse}</span>
                   </div>
                 </div>
               )}
 
               {/* 3-Phase Current Measurements */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Activity className="w-4 h-4 text-emerald-600" />
-                    ค่ากระแสโหลดที่วัดได้จริง (Phase Currents - Amperes):
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#006948]" />
+                    ค่ากระแสโหลดที่วัดได้จริง (แอมป์)
                   </span>
-                  <span className="text-[10px] font-mono text-slate-500">Clamp Meter Test</span>
+                  <span className="text-xs text-slate-500">Clamp Meter</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Phase A (A):</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">เฟส A (A)</label>
                     <input
                       type="number"
                       step="0.1"
                       value={currentA}
                       onChange={(e) => setCurrentA(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                     />
                   </div>
-
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Phase B (A):</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">เฟส B (A)</label>
                     <input
                       type="number"
                       step="0.1"
                       value={currentB}
                       onChange={(e) => setCurrentB(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                     />
                   </div>
-
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Phase C (A):</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">เฟส C (A)</label>
                     <input
                       type="number"
                       step="0.1"
                       value={currentC}
                       onChange={(e) => setCurrentC(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                     />
                   </div>
-
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Neutral (A):</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">นิวทรัล N (A)</label>
                     <input
                       type="number"
                       step="0.1"
                       value={currentN}
                       onChange={(e) => setCurrentN(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                     />
                   </div>
                 </div>
 
-                {/* Auto-calculated Load KPI preview */}
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {/* Live Calculated Summary Strip */}
+                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                   <div>
-                    <span className="text-[10px] text-emerald-800 font-semibold block">กระแสเฉลี่ย 3 เฟส:</span>
-                    <span className="font-mono font-bold text-slate-900 text-sm">{calcMetrics.iAvg} A</span>
+                    <span className="text-xs text-emerald-800 block">กระแสเฉลี่ย 3 เฟส</span>
+                    <span className="font-mono font-bold text-slate-900 tabular-nums">{calcMetrics.iAvg} A</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-emerald-800 font-semibold block">โหลดคำนวณ (kVA):</span>
-                    <span className="font-mono font-bold text-emerald-900 text-sm">{calcMetrics.calcKva} kVA</span>
+                    <span className="text-xs text-emerald-800 block">โหลดคำนวณ</span>
+                    <span className="font-mono font-bold text-[#006948] tabular-nums">{calcMetrics.calcKva} kVA</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-emerald-800 font-semibold block">สัดส่วนโหลด (%):</span>
+                    <span className="text-xs text-emerald-800 block">สัดส่วนโหลด</span>
                     <span
-                      className={`font-mono font-bold text-sm ${
+                      className={`font-mono font-bold tabular-nums ${
                         calcMetrics.percent > 90
                           ? 'text-rose-700'
                           : calcMetrics.percent > 75
                           ? 'text-amber-700'
-                          : 'text-emerald-800'
+                          : 'text-[#006948]'
                       }`}
                     >
                       {calcMetrics.percent}%
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-emerald-800 font-semibold block">ความไม่สมดุล (%):</span>
+                    <span className="text-xs text-emerald-800 block">ความไม่สมดุล</span>
                     <span
-                      className={`font-mono font-bold text-sm ${
+                      className={`font-mono font-bold tabular-nums ${
                         calcMetrics.unbalancePercent > 15 ? 'text-rose-700' : 'text-slate-800'
                       }`}
                     >
@@ -482,200 +512,194 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
                 </div>
               </div>
 
-              {/* Physical & Electrical Secondary Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                {/* Winding Temp */}
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
-                  <label className="font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
-                    <Thermometer className="w-3.5 h-3.5 text-amber-600" />
-                    อุณหภูมิขดลวด (°C):
+              {/* Secondary Physical Readings */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
+                    <Thermometer className="w-4 h-4 text-amber-600" />
+                    อุณหภูมิขดลวด (°C)
                   </label>
                   <input
                     type="number"
                     value={tempC}
                     onChange={(e) => setTempC(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948]"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">เกณฑ์ปกติ &lt; 65°C</span>
+                  <span className="text-xs text-slate-500 mt-1 block">เกณฑ์ปกติต่ำกว่า 65°C</span>
                 </div>
 
-                {/* Oil Level */}
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
-                  <label className="font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
-                    <Droplet className="w-3.5 h-3.5 text-blue-600" />
-                    ระดับน้ำมันหม้อแปลง (%):
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
+                    <Droplet className="w-4 h-4 text-sky-600" />
+                    ระดับน้ำมัน (%)
                   </label>
                   <input
                     type="number"
                     value={oilPercent}
                     onChange={(e) => setOilPercent(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948]"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">เกณฑ์ปกติ &ge; 90%</span>
+                  <span className="text-xs text-slate-500 mt-1 block">เกณฑ์ปกติตั้งแต่ 90% ขึ้นไป</span>
                 </div>
 
-                {/* Fuse installed */}
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
-                  <label className="font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
-                    <Zap className="w-3.5 h-3.5 text-emerald-600" />
-                    ฟิวส์ที่ติดตั้ง ณ เสา:
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5">
+                    <Zap className="w-4 h-4 text-[#006948]" />
+                    ฟิวส์ที่ติดตั้ง ณ เสา
                   </label>
                   <input
                     type="text"
                     value={installedFuse}
                     onChange={(e) => setInstalledFuse(e.target.value)}
                     placeholder="เช่น 25T Type K"
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:border-[#006948]"
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">ระบุพิกัด Fuse Link</span>
+                  <span className="text-xs text-slate-500 mt-1 block">ระบุพิกัดฟิวส์ลิงก์</span>
                 </div>
               </div>
 
-              {/* Status and Notes */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {/* Status & Notes */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">ประเมินสถานะการจ่ายไฟ:</label>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">สถานะการจ่ายไฟ</label>
                   <select
                     value={trStatus}
                     onChange={(e) => setTrStatus(e.target.value as OperationalStatus)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:border-[#006948]"
                   >
-                    <option value="normal">🟢 สถานะปกติ (Normal)</option>
-                    <option value="warning">🟡 เฝ้าระวังโหลดสูง (Warning)</option>
-                    <option value="critical">🔴 โหลดวิกฤต/เกินพิกัด (Critical)</option>
+                    <option value="normal">ปกติ</option>
+                    <option value="warning">เฝ้าระวังโหลดสูง</option>
+                    <option value="critical">วิกฤต / เกินพิกัด</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="font-semibold text-slate-700 block mb-1">หมายเหตุการตรวจเช็คหน้างาน:</label>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">หมายเหตุการตรวจเช็กหน้างาน</label>
                   <input
                     type="text"
                     value={trNotes}
                     onChange={(e) => setTrNotes(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-[#006948]"
                   />
                 </div>
               </div>
+
+              <FieldPhotoUploader
+                photos={trPhotos}
+                onChangePhotos={setTrPhotos}
+                uploaderName={engineerName}
+                title="รูปภาพหลักฐานหน้างานหม้อแปลง"
+                subtitle="แนบภาพมิเตอร์วัดกระแส ตัวถังหม้อแปลง ระดับน้ำมัน หรือบุชชิ่ง เพื่อประกอบการอนุมัติ"
+              />
             </div>
           )}
 
           {/* ================= TAB 2: LINE CUTOUT RECORD ================= */}
           {activeTab === 'linecutout' && (
-            <div className="space-y-4">
-              {/* Select Line Cutout */}
+            <div className="space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  เลือกจุดติดตั้งฟิวส์ตัดไลน์สายสาขา (Select Line Cutout):
+                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                  เลือกจุดติดตั้งฟิวส์ตัดไลน์สายสาขา
                 </label>
                 <select
                   value={selectedLcId}
                   onChange={(e) => setSelectedLcId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#006948]"
                 >
                   {lineCutouts.map((lc) => (
                     <option key={lc.id} value={lc.id}>
-                      {lc.id}: {lc.name} (เสา {lc.poleId} | {lc.feeder} | ฟิวส์ {lc.installedFuse})
+                      {lc.id}: {lc.name} (เสา {lc.poleId} · ฟิวส์ {lc.installedFuse})
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Snapshot of selected Line Cutout */}
               {selectedCutout && (
-                <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="py-3 px-4 rounded-xl bg-amber-50/70 border border-amber-200/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                   <div>
-                    <span className="text-[10px] text-amber-800 font-semibold block">รหัสฟิวส์ตัดไลน์</span>
-                    <span className="font-mono font-bold text-slate-900 text-sm">{selectedCutout.id}</span>
+                    <span className="text-xs text-amber-800 block">รหัสฟิวส์ตัดไลน์</span>
+                    <span className="font-mono font-bold text-slate-900">{selectedCutout.id}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-amber-800 font-semibold block">เสาที่ติดตั้ง</span>
-                    <span className="font-mono text-slate-800">{selectedCutout.poleId}</span>
+                    <span className="text-xs text-amber-800 block">เสาที่ติดตั้ง</span>
+                    <span className="font-mono font-semibold text-slate-800 tabular-nums">{selectedCutout.poleId}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-amber-800 font-semibold block">ฟีดเดอร์</span>
-                    <span className="text-slate-800">{selectedCutout.feeder}</span>
+                    <span className="text-xs text-amber-800 block">สายป้อน (Feeder)</span>
+                    <span className="font-medium text-slate-800">{selectedCutout.feeder}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-amber-800 font-semibold block">ฟิวส์ติดตั้งเดิม</span>
+                    <span className="text-xs text-amber-800 block">ฟิวส์ติดตั้งเดิม</span>
                     <span className="font-mono font-bold text-amber-900">{selectedCutout.installedFuse}</span>
                   </div>
                 </div>
               )}
 
-              {/* Action type & Fuse changes */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
-                <span className="font-bold text-slate-800 block">ลักษณะการปฏิบัติงานหน้างาน:</span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                      ประเภทงาน (Action Type):
-                    </label>
-                    <select
-                      value={lcActionType}
-                      onChange={(e) =>
-                        setLcActionType(
-                          e.target.value as 'calculation_audit' | 'fuse_replacement' | 'routine_survey' | 'emergency_repair'
-                        )
-                      }
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
-                    >
-                      <option value="fuse_replacement">⚡ เปลี่ยนขนาดฟิวส์ตัดไลน์ใหม่</option>
-                      <option value="routine_survey">📋 ตรวจสอบและประเมินโหลดตามวาระ</option>
-                      <option value="calculation_audit">📐 คำนวณประสานพิกัดฟิวส์ (Audit)</option>
-                      <option value="emergency_repair">🚨 ซ่อมแซมฉุกเฉินหลังฟิวส์ขาด</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                      กระแสโหลดจริงที่วัดได้ (A):
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={lcMeasuredCurrent}
-                      onChange={(e) => setLcMeasuredCurrent(e.target.value)}
-                      placeholder="เช่น 16.8"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-900"
-                    />
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                    ลักษณะการปฏิบัติงาน
+                  </label>
+                  <select
+                    value={lcActionType}
+                    onChange={(e) =>
+                      setLcActionType(
+                        e.target.value as 'calculation_audit' | 'fuse_replacement' | 'routine_survey' | 'emergency_repair'
+                      )
+                    }
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:border-[#006948]"
+                  >
+                    <option value="fuse_replacement">เปลี่ยนขนาดฟิวส์ตัดไลน์ใหม่</option>
+                    <option value="routine_survey">ตรวจสอบและประเมินโหลดตามวาระ</option>
+                    <option value="calculation_audit">คำนวณประสานพิกัดฟิวส์</option>
+                    <option value="emergency_repair">ซ่อมแซมฉุกเฉินหลังฟิวส์ขาด</option>
+                  </select>
                 </div>
 
-                {/* Fuse link replacement selection */}
-                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                      ฟิวส์ติดตั้งเดิม (Before):
-                    </label>
-                    <input
-                      type="text"
-                      value={lcInstalledBefore}
-                      onChange={(e) => setLcInstalledBefore(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-800"
-                    />
-                  </div>
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                    กระแสโหลดจริงที่วัดได้ (A)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={lcMeasuredCurrent}
+                    onChange={(e) => setLcMeasuredCurrent(e.target.value)}
+                    placeholder="เช่น 16.8"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-[#006948]"
+                  />
+                </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-amber-800 block mb-1">
-                      ฟิวส์ใหม่ที่เปลี่ยนหรือแนะนำ (After):
-                    </label>
-                    <input
-                      type="text"
-                      value={lcInstalledAfter}
-                      onChange={(e) => setLcInstalledAfter(e.target.value)}
-                      placeholder="เช่น 40T หรือ 50T"
-                      className="w-full px-3 py-2 bg-amber-50/50 border border-amber-300 rounded-xl font-mono font-bold text-amber-900"
-                    />
-                  </div>
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                    ฟิวส์ติดตั้งเดิม
+                  </label>
+                  <input
+                    type="text"
+                    value={lcInstalledBefore}
+                    onChange={(e) => setLcInstalledBefore(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:border-[#006948]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-semibold text-amber-900 block mb-1.5">
+                    ฟิวส์ใหม่ที่เปลี่ยนหรือแนะนำ
+                  </label>
+                  <input
+                    type="text"
+                    value={lcInstalledAfter}
+                    onChange={(e) => setLcInstalledAfter(e.target.value)}
+                    placeholder="เช่น 40T หรือ 50T"
+                    className="w-full px-3.5 py-2.5 bg-amber-50/40 border border-amber-300 rounded-xl text-sm font-mono font-semibold text-amber-950 focus:outline-none focus:border-amber-600"
+                  />
                 </div>
               </div>
 
-              {/* Sizing Parameters */}
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="bg-white p-3 rounded-xl border border-slate-200">
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Diversity Factor ({lcDiversity}):
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 block mb-2">
+                    ค่า Diversity Factor: <span className="font-mono text-amber-800">{lcDiversity.toFixed(2)}</span>
                   </label>
                   <input
                     type="range"
@@ -686,21 +710,21 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
                     onChange={(e) => setLcDiversity(parseFloat(e.target.value))}
                     className="w-full accent-amber-600"
                   />
-                  <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                  <div className="flex justify-between text-xs text-slate-500 mt-1">
                     <span>0.60</span>
-                    <span>0.80 (กฟภ.)</span>
+                    <span>0.80 (มาตรฐาน กฟภ.)</span>
                     <span>1.00</span>
                   </div>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200">
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    ตัวคูณ Inrush &amp; เผื่อขยาย:
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                    ตัวคูณกระแส Inrush และเผื่อขยาย
                   </label>
                   <select
                     value={lcMultiplier}
                     onChange={(e) => setLcMultiplier(parseFloat(e.target.value))}
-                    className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-[#006948]"
                   >
                     <option value="1.5">1.50x</option>
                     <option value="1.75">1.75x (มาตรฐาน กฟภ.)</option>
@@ -709,52 +733,59 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
                 </div>
               </div>
 
-              {/* Notes */}
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  บันทึกรายละเอียดและสภาพแวดล้อมหน้างาน:
+                <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                  รายละเอียดและสภาพแวดล้อมหน้างาน
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={lcNotes}
                   onChange={(e) => setLcNotes(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 leading-relaxed focus:outline-none focus:border-[#006948]"
                 />
               </div>
+
+              <FieldPhotoUploader
+                photos={lcPhotos}
+                onChangePhotos={setLcPhotos}
+                uploaderName={engineerName}
+                title="รูปภาพหลักฐานฟิวส์ตัดไลน์"
+                subtitle="แนบภาพกระบอกฟิวส์ตัดไลน์ จุดต่อสาย และสภาพแวดล้อมเสาไฟฟ้า"
+              />
             </div>
           )}
 
           {/* ================= TAB 3: QUICK ISSUE LOGGING ================= */}
           {activeTab === 'quick_issue' && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  เลือกหม้อแปลงหรืออุปกรณ์ที่มีปัญหา:
+                <label className="block text-sm font-semibold text-slate-800 mb-2">
+                  เลือกหม้อแปลงหรืออุปกรณ์ที่พบปัญหา
                 </label>
                 <select
                   value={issueTargetId}
                   onChange={(e) => setIssueTargetId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-[#006948]"
                 >
                   {transformers.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.id} - {t.name} (เสา {t.poleId})
+                      {t.id} — {t.name} (เสา {t.poleId})
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">ประเภทความผิดปกติ:</label>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">ประเภทความผิดปกติ</label>
                   <select
                     value={issueType}
                     onChange={(e) => setIssueType(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:border-[#006948]"
                   >
                     <option value="เสียงอาร์ก / โคโรนาผิดปกติ">เสียงอาร์ก / โคโรนาผิดปกติ</option>
                     <option value="น้ำมันหม้อแปลงรั่วซึม">น้ำมันหม้อแปลงรั่วซึม</option>
-                    <option value="ฟิวส์ตัดไลน์หรือดรอปเอาท์ขาดบ่อย">ฟิวส์ตัดไลน์หรือดรอปเอาท์ขาดบ่อย</option>
+                    <option value="ฟิวส์ตัดไลน์หรือดรอปเอาต์ขาดบ่อย">ฟิวส์ตัดไลน์หรือดรอปเอาต์ขาดบ่อย</option>
                     <option value="สายล่อฟ้า / กับดักฟ้าผ่าชำรุด">สายล่อฟ้า / กับดักฟ้าผ่าชำรุด</option>
                     <option value="อุณหภูมิหม้อแปลงสูงเกินพิกัด">อุณหภูมิหม้อแปลงสูงเกินพิกัด</option>
                     <option value="สายนิวทรัลหรือสายดินหลวม">สายนิวทรัลหรือสายดินหลวม</option>
@@ -763,46 +794,88 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">ระดับความเร่งด่วน:</label>
+                  <label className="text-sm font-semibold text-slate-700 block mb-1.5">ระดับความเร่งด่วน</label>
                   <select
                     value={issueSeverity}
                     onChange={(e) => setIssueSeverity(e.target.value as OperationalStatus)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:border-[#006948]"
                   >
-                    <option value="warning">🟡 เฝ้าระวัง (จัดแผนเข้าซ่อม)</option>
-                    <option value="critical">🔴 วิกฤต (ต้องตัดไฟแก้ไขด่วน)</option>
-                    <option value="normal">🟢 ตรวจสอบแล้วแก้ไขเบื้องต้นแล้ว</option>
+                    <option value="warning">เฝ้าระวัง (จัดแผนเข้าซ่อม)</option>
+                    <option value="critical">วิกฤต (ต้องตัดไฟแก้ไขด่วน)</option>
+                    <option value="normal">ตรวจสอบและแก้ไขเบื้องต้นแล้ว</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  รายละเอียดและแนวทางแก้ไข (Notes):
+                <label className="text-sm font-semibold text-slate-700 block mb-1.5">
+                  รายละเอียดและแนวทางแก้ไข
                 </label>
                 <textarea
                   rows={3}
                   value={issueNotes}
                   onChange={(e) => setIssueNotes(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 leading-relaxed focus:outline-none focus:border-[#006948]"
                 />
+              </div>
+
+              <FieldPhotoUploader
+                photos={issuePhotos}
+                onChangePhotos={setIssuePhotos}
+                uploaderName={engineerName}
+                title="รูปภาพหลักฐานจุดชำรุดหน้างาน"
+                subtitle="แนบภาพจุดเกิดเหตุ อุปกรณ์ที่ชำรุด หรือร่องรอยการอาร์ก เพื่อให้ผู้ดูแลระบบตรวจสอบ"
+              />
+            </div>
+          )}
+
+          {/* Approval Notice (inside body so sticky footer stays compact and airy) */}
+          {isSuperOrAdmin ? (
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-[#006948] shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-sm font-bold text-slate-900">
+                    สิทธิ์ผู้ดูแลระบบ ({userRole === 'superadmin' ? 'ซูเปอร์แอดมิน' : 'แอดมิน'})
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    สามารถเลือกอนุมัติรายการและแสดงการแจ้งเตือนสาธารณะได้ทันทีเมื่อบันทึก
+                  </p>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer text-sm font-semibold text-[#006948] shrink-0">
+                <input
+                  type="checkbox"
+                  checked={directApprove}
+                  onChange={(e) => setDirectApprove(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#006948]"
+                />
+                <span>อนุมัติและแจ้งเตือนทันที</span>
+              </label>
+            </div>
+          ) : (
+            <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+              <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="text-sm text-amber-950 leading-relaxed">
+                <span className="font-bold">ขั้นตอนการอนุมัติ:</span> เมื่อบันทึกผล ข้อมูลและรูปภาพหน้างานจะอยู่ในสถานะ{' '}
+                <strong className="font-semibold">“รอการอนุมัติ”</strong> โดยอนุญาตเฉพาะแอดมินหรือซูเปอร์แอดมินเท่านั้นในการอนุมัติและเผยแพร่การแจ้งเตือนสาธารณะ
               </div>
             </div>
           )}
         </div>
 
-        {/* Modal Footer with Action Buttons */}
-        <div className="bg-slate-50 p-4 sm:p-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-emerald-600" />
-            ข้อมูลจะถูกบันทึกและซิงก์สู่ระบบกลาง SCADA ทันที
-          </div>
+        {/* Clean Action Footer */}
+        <div className="bg-slate-50 px-5 sm:px-6 py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-slate-500 text-center sm:text-left">
+            ข้อมูลจะถูกบันทึกเข้าสู่ระบบส่วนกลางโดยอัตโนมัติ
+          </span>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-initial px-4 py-2.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors"
+              className="flex-1 sm:flex-initial px-5 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer min-h-[42px]"
             >
               ยกเลิก
             </button>
@@ -811,10 +884,10 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveTransformerLog}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#006948] hover:bg-[#00573c] text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#006948] hover:bg-[#005238] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer min-h-[42px]"
               >
                 <Save className="w-4 h-4" />
-                <span>บันทึกค่าลงระบบ (Save)</span>
+                <span>บันทึกข้อมูล</span>
               </button>
             )}
 
@@ -822,10 +895,10 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveLineCutoutRecord}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer min-h-[42px]"
               >
                 <Save className="w-4 h-4" />
-                <span>บันทึกค่าฟิวส์ตัดไลน์ (Save)</span>
+                <span>บันทึกข้อมูลฟิวส์ตัดไลน์</span>
               </button>
             )}
 
@@ -833,10 +906,10 @@ export const QuickFieldLogModal: React.FC<QuickFieldLogModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveIssue}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer min-h-[42px]"
               >
                 <Save className="w-4 h-4" />
-                <span>บันทึกแจ้งเหตุ (Save)</span>
+                <span>บันทึกแจ้งเหตุ</span>
               </button>
             )}
           </div>

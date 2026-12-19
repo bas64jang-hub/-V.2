@@ -39,7 +39,7 @@ export const FloatingPageRemote: React.FC = () => {
         title="เปิดรีโมทเปลี่ยนหน้าและสลับอุปกรณ์ (Presentation Remote)"
       >
         <Layers className="w-5 h-5 text-emerald-200" />
-        <span className="absolute -top-1 -right-1 bg-amber-400 text-slate-900 font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center shadow-xs">
+        <span className="absolute -top-1 -right-1 bg-amber-400 text-slate-900 font-black text-xs w-5 h-5 rounded-full flex items-center justify-center shadow-xs">
           {currentPage.number}
         </span>
       </button>
@@ -69,7 +69,7 @@ export const FloatingPageRemote: React.FC = () => {
             title="คลิกเพื่อดูรายชื่อหน้าทั้งหมด"
           >
             <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 หน้า {currentPage.number}/{presentationPages.length}
               </span>
@@ -120,7 +120,7 @@ export const FloatingPageRemote: React.FC = () => {
               title="โชว์ในคอม (Desktop)"
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span className="text-[10px]">คอม</span>
+              <span className="text-xs">คอม</span>
             </button>
 
             <button
@@ -134,7 +134,7 @@ export const FloatingPageRemote: React.FC = () => {
               title="โชว์ในไอแพด (iPad)"
             >
               <Tablet className="w-3.5 h-3.5" />
-              <span className="text-[10px]">ไอแพด</span>
+              <span className="text-xs">ไอแพด</span>
             </button>
 
             <button
@@ -148,7 +148,7 @@ export const FloatingPageRemote: React.FC = () => {
               title="โชว์ในโทรศัพท์ (Phone)"
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span className="text-[10px]">มือถือ</span>
+              <span className="text-xs">มือถือ</span>
             </button>
           </div>
         </div>
@@ -156,7 +156,7 @@ export const FloatingPageRemote: React.FC = () => {
         {/* Expanded Page Dropdown / List */}
         {expanded && (
           <div className="pt-2 border-t border-slate-800 flex flex-col gap-1 max-h-60 overflow-y-auto pr-1">
-            <div className="text-[10px] uppercase font-bold text-slate-400 px-1 mb-0.5">
+            <div className="text-xs uppercase font-bold text-slate-400 px-1 mb-0.5">
               เลือกหน้าเทมเพลตนำเสนอ:
             </div>
             {presentationPages.map((page, idx) => {
@@ -177,7 +177,7 @@ export const FloatingPageRemote: React.FC = () => {
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
                         isActive ? 'bg-white text-[#006948]' : 'bg-slate-700 text-slate-300'
                       }`}
                     >
@@ -186,7 +186,7 @@ export const FloatingPageRemote: React.FC = () => {
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold truncate">{page.label}</span>
                       <span
-                        className={`text-[10px] truncate ${
+                        className={`text-xs truncate ${
                           isActive ? 'text-emerald-100' : 'text-slate-400'
                         }`}
                       >
@@ -195,7 +195,7 @@ export const FloatingPageRemote: React.FC = () => {
                     </div>
                   </div>
                   {isActive && (
-                    <span className="text-[10px] font-bold bg-white/20 px-1.5 py-0.5 rounded text-white shrink-0">
+                    <span className="text-xs font-bold bg-white/20 px-1.5 py-0.5 rounded text-white shrink-0">
                       แสดงอยู่
                     </span>
                   )}

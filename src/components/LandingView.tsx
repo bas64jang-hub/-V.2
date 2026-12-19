@@ -4,7 +4,6 @@ import { NavTab } from '../types';
 import { QuickFieldLogModal } from './QuickFieldLogModal';
 import {
   Zap,
-  Play,
   FileText,
   LayoutDashboard,
   MapPin,
@@ -12,15 +11,16 @@ import {
   ChevronRight,
   ShieldCheck,
   Layers,
-  User,
-  Sparkles,
-  Check,
-  GraduationCap,
   ClipboardCheck,
   Plus,
+  Key,
+  ShieldAlert,
+  Calculator,
+  Play,
+  GraduationCap,
+  Check,
   Activity,
-  Clock,
-  History,
+  BarChart3,
 } from 'lucide-react';
 
 export const LandingView: React.FC = () => {
@@ -30,10 +30,25 @@ export const LandingView: React.FC = () => {
     lineCutouts,
     userRole,
     quickFieldLogs,
-    lineCutoutRecords,
+    openApprovalModal,
+    pendingQuickFieldLogsCount,
+    openLoginModal,
+    transformerIncidents,
+    openIncidentModalForTransformer,
   } = useTransformers();
 
-  // Quick Value Logger Modal State
+  const totalOutages = useMemo(() => {
+    return transformerIncidents
+      .filter((i) => i.isPowerOutage !== false)
+      .reduce((acc, curr) => acc + (curr.outageCount || 1), 0);
+  }, [transformerIncidents]);
+
+  const totalOutageMinutes = useMemo(() => {
+    return transformerIncidents
+      .filter((i) => i.isPowerOutage !== false)
+      .reduce((acc, curr) => acc + (curr.outageDurationMinutes || 0), 0);
+  }, [transformerIncidents]);
+
   const [isLoggerOpen, setIsLoggerOpen] = useState(false);
   const [loggerTargetType, setLoggerTargetType] = useState<'transformer' | 'linecutout'>('transformer');
 
@@ -46,494 +61,480 @@ export const LandingView: React.FC = () => {
     setIsLoggerOpen(true);
   };
 
-  // Recent saved records preview (top 3)
   const recentRecords = useMemo(() => {
-    const list: { id: string; targetId: string; targetName: string; dateText: string; tag: string }[] = [];
-    (quickFieldLogs || []).slice(0, 2).forEach((l) => {
-      list.push({
-        id: l.id,
-        targetId: l.targetId,
-        targetName: l.targetName,
-        dateText: l.dateText || 'วันนี้',
-        tag: l.loadKva ? `${l.loadKva} kVA` : 'ตรวจวัด',
-      });
-    });
-    (lineCutoutRecords || []).slice(0, 1).forEach((r) => {
-      list.push({
-        id: r.id,
-        targetId: r.cutoutId,
-        targetName: r.cutoutName,
-        dateText: r.recordedDate || 'ล่าสุด',
-        tag: `ฟิวส์ ${r.recommendedFuse}`,
-      });
-    });
-    return list;
-  }, [quickFieldLogs, lineCutoutRecords]);
+    return (quickFieldLogs || []).slice(0, 3).map((l) => ({
+      id: l.id,
+      targetId: l.targetId,
+      targetName: l.targetName,
+      dateText: l.dateText || 'วันนี้',
+      valueText: l.loadPercent ? `โหลด ${l.loadPercent}%` : l.loadKva ? `${l.loadKva} kVA` : 'ตรวจวัด',
+      approvalStatus: l.approvalStatus || 'pending',
+    }));
+  }, [quickFieldLogs]);
+
+  const moduleLinks: {
+    id: NavTab;
+    title: string;
+    description: string;
+    meta?: string;
+    icon: React.ReactNode;
+    accent: 'emerald' | 'amber' | 'slate';
+    featured?: boolean;
+  }[] = [
+    {
+      id: 'dashboard',
+      title: 'อุปกรณ์ป้องกันแรงสูงและฟิวส์ตัดไลน์',
+      description: 'ตรวจสอบพิกัดฟิวส์ตัดตอน รวมโหลดหม้อแปลง และประเมินขนาดฟิวส์สายสาขา',
+      meta: `${lineCutouts.length} จุด`,
+      icon: <LayoutDashboard className="w-5 h-5" />,
+      accent: 'emerald',
+      featured: true,
+    },
+    {
+      id: 'detail',
+      title: 'ข้อมูลหม้อแปลงและแผนที่ GPS',
+      description: 'ค้นหาและดูหม้อแปลงทั้งหมด จำนวนผู้ใช้ไฟ พิกัดเสา และนำทาง Google Maps',
+      meta: `${transformers.length} เครื่อง`,
+      icon: <MapPin className="w-5 h-5" />,
+      accent: 'emerald',
+    },
+    {
+      id: 'inspection',
+      title: 'แบบฟอร์มตรวจและบำรุงรักษา',
+      description: 'บันทึกผลตรวจสอบมาตรฐาน กฟภ. ครบ 19 รายการ',
+      icon: <ClipboardCheck className="w-5 h-5" />,
+      accent: 'emerald',
+    },
+    {
+      id: 'incidents',
+      title: 'แจ้งประวัติเหตุการณ์แก้ไขหน้างาน',
+      description: 'บันทึกการเข้าแก้ไขหน้างาน ฟิวส์ขาด และติดตามการปรับมาตรฐาน',
+      meta: `${transformerIncidents.length} รายการ`,
+      icon: <ShieldAlert className="w-5 h-5" />,
+      accent: 'amber',
+    },
+    {
+      id: 'reliability',
+      title: 'ไฟดับ SAIFI / SAIDI',
+      description: 'บันทึกช่วงเวลาไฟดับ คำนวณและเปรียบเทียบดัชนีรายเดือน/รายปี',
+      meta: `${totalOutages} ครั้ง`,
+      icon: <BarChart3 className="w-5 h-5" />,
+      accent: 'emerald',
+    },
+    {
+      id: 'calculator',
+      title: 'คำนวณขนาดฟิวส์ กฟภ.',
+      description: 'คำนวณกระแสเต็มพิกัดและแนะนำฟิวส์ Type K / T',
+      icon: <Calculator className="w-5 h-5" />,
+      accent: 'amber',
+    },
+    {
+      id: 'admin',
+      title: 'จัดการข้อมูลระบบ (ผู้ดูแลระบบ)',
+      description: 'จัดการฐานข้อมูลหม้อแปลงและสิทธิ์ผู้ใช้งาน',
+      icon: <Lock className="w-5 h-5" />,
+      accent: 'slate',
+    },
+  ];
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'approved') return { text: 'อนุมัติแล้ว', cls: 'text-[#006948]' };
+    if (status === 'rejected') return { text: 'ส่งกลับแก้ไข', cls: 'text-rose-700' };
+    return { text: 'รออนุมัติ', cls: 'text-amber-700' };
+  };
 
   return (
-    <div className="min-h-screen text-slate-800 flex flex-col justify-between font-sans relative overflow-hidden select-none bg-emerald-50/20">
-      {/* Background Image: User Attached Transformer & Protection Infrastructure */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+    <div className="min-h-screen bg-[#f5faf8] text-slate-900 flex flex-col font-sans relative overflow-x-clip">
+      {/* Subtle Background Photography Matching Reference */}
+      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
         <img
           src="/0074548e-a930-4474-adc7-abd040964db6.png"
           onError={(e) => {
-            e.currentTarget.src = '/transformer-bg.jpg';
+            e.currentTarget.style.display = 'none';
           }}
-          alt="Electrical Transformer and Protective Fuse Infrastructure"
-          className="w-full h-full object-cover object-center scale-100 filter brightness-[0.98] contrast-[1.02]"
+          alt="โครงสร้างหม้อแปลงไฟฟ้าและอุปกรณ์ป้องกันระบบจำหน่าย"
+          className="w-full h-full object-cover object-center opacity-25"
           referrerPolicy="no-referrer"
         />
-        {/* Soft, soothing atmospheric wash (สีซอฟๆ) that keeps the transformer picture vividly visible while providing soothing pastel-glass contrast */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/85 to-white/45 sm:to-white/50 backdrop-blur-[0.8px]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-50/70 via-transparent to-white/80" />
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-emerald-200/25 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-10 right-1/4 w-96 h-96 bg-amber-200/25 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-white/88 via-[#f7fbf9]/82 to-[#eef7f3]/86" />
       </div>
 
-      {/* TOP BAR - Soft Glassmorphism */}
-      <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-3.5 sm:px-8 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 z-10 shadow-xs">
-        {/* Brand Left: Official RMUTL Emblem + Institution Details */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-          {/* Official RMUTL Emblem Badge */}
-          <div className="relative group shrink-0">
-            <div className="w-10 h-12 sm:w-13 sm:h-16 flex items-center justify-center p-1 bg-white rounded-xl shadow-md border border-amber-300/70 backdrop-blur-md transition-transform group-hover:scale-105">
+      {/* CLEAN TOP HEADER BAR */}
+      <header className="w-full border-b border-emerald-100/90 bg-white/90 backdrop-blur-md sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto h-[58px] sm:h-[64px] px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          {/* Left: Brand Logo Container */}
+          <button
+            type="button"
+            onClick={() => handleNavigate('landing')}
+            className="flex items-center gap-3 shrink-0 whitespace-nowrap cursor-pointer text-left"
+          >
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-amber-300 shadow-2xs flex items-center justify-center p-1 shrink-0">
               <img
                 src="/rmutl-logo.png"
-                alt="ตรามหาวิทยาลัยเทคโนโลยีราชมงคลล้านนา"
-                className="h-full w-auto object-contain drop-shadow-xs"
+                alt="มหาวิทยาลัยราชมงคลล้านนา ลำปาง"
+                className="h-full w-auto object-contain"
                 referrerPolicy="no-referrer"
               />
             </div>
-          </div>
+          </button>
 
-          <div className="flex flex-col min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 uppercase font-sans truncate">
-                มหาวิทยาลัยเทคโนโลยีราชมงคลล้านนา
-              </span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
-                RMUTL
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5">
-              <span className="text-[11px] sm:text-xs font-mono font-bold text-[#006948] tracking-wider truncate">
-                PEA SMART TRANSFORMER SYSTEM
-              </span>
-              <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 hidden sm:inline-block shrink-0">
-                FIELD READY v4.2
-              </span>
-            </div>
-            <span className="text-[10px] sm:text-[11px] text-slate-600 hidden md:inline truncate">
-              ระบบบริหารจัดการโหลดและพิกัดอุปกรณ์ป้องกันหม้อแปลงไฟฟ้า (เขตพื้นที่ อ.บ้านโฮ่ง)
-            </span>
-          </div>
-        </div>
-
-        {/* Telemetry Status & Role Indicator Right */}
-        <div className="flex items-center gap-2 sm:gap-3 text-xs shrink-0">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-emerald-200 text-slate-700 font-mono text-[11px] shadow-xs backdrop-blur-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>CENTRAL SCADA: <strong className="text-emerald-700">ONLINE</strong></span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500">50.02 Hz</span>
-          </div>
-
-          {/* Role Status Indicator */}
-          <div
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold pointer-events-none cursor-default select-none shadow-xs backdrop-blur-sm shrink-0 ${
-              userRole === 'superadmin'
-                ? 'bg-amber-50 border-amber-300 text-amber-800'
-                : userRole === 'admin'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                : 'bg-slate-100 border-slate-300 text-slate-700'
-            }`}
-          >
-            {userRole === 'superadmin' ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>ซูเปอร์แอดมิน</span>
-              </>
-            ) : userRole === 'admin' ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>ผู้ดูแลระบบ</span>
-              </>
+          {/* Right: Login / Role Pill Button (Amber Accent like Reference) */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {userRole === 'guest' ? (
+              <button
+                type="button"
+                onClick={() => openLoginModal('admin')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs min-h-[40px]"
+              >
+                <Key className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>เข้าสู่ระบบ</span>
+              </button>
             ) : (
-              <>
-                <User className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span>โหมดสาธารณะ</span>
-              </>
+              <button
+                type="button"
+                onClick={() => openLoginModal(userRole)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs min-h-[40px]"
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>{userRole === 'superadmin' ? 'ซูเปอร์แอดมิน' : 'ผู้ดูแลระบบ'}</span>
+              </button>
             )}
           </div>
         </div>
       </header>
 
-      {/* MAIN HERO CONTENT */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-12 flex flex-col justify-center z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
-          {/* LEFT COLUMN: Hero text & action */}
-          <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-5">
-            {/* Tag chip: ระบบบริหารข้อมูลวิศวกรรม (Soft Mint) */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-emerald-100/90 border border-emerald-300/80 text-emerald-800 text-[11px] sm:text-xs font-semibold w-fit shadow-xs backdrop-blur-sm">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span className="leading-snug">ระบบบริหารข้อมูลวิศวกรรมและการคำนวณอุปกรณ์ป้องกัน กฟภ.</span>
-            </div>
-
-            {/* Student Project Affiliation (Soft Warm Amber Glass) */}
-            <div className="bg-amber-50/90 border border-amber-300/80 rounded-xl p-3 sm:p-3.5 backdrop-blur-md text-xs sm:text-sm text-slate-800 shadow-sm flex items-start gap-2.5 sm:gap-3 max-w-2xl">
-              <div className="p-1.5 sm:p-2 rounded-lg bg-amber-200/60 text-amber-800 shrink-0 mt-0.5 border border-amber-300">
+      {/* MAIN CONTENT — Balanced 2-Column Hero for Phone & Laptop */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 z-10 flex items-start lg:items-center">
+        <section className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+          {/* LEFT COLUMN: Title Card, Description, Quick Actions, Primary CTAs, KPI Strip */}
+          <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5 lg:pt-2">
+            {/* Project Title Card (No Duplicate Badge) */}
+            <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex items-start gap-3 shadow-2xs max-w-2xl">
+              <div className="w-9 h-9 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
                 <GraduationCap className="w-4 h-4" />
               </div>
-              <div className="space-y-0.5 min-w-0">
-                <div className="text-[10px] sm:text-[11px] font-bold text-amber-800 tracking-wider uppercase font-mono">
-                  โครงงานวิศวกรรมไฟฟ้า มทร.ล้านนา (RMUTL)
-                </div>
-                <p className="text-slate-700 font-medium leading-relaxed break-words text-[11px] sm:text-sm">
-                  ภายใต้โครงงานนักศึกษา เรื่อง ระบบจัดการโหลดเพื่อแสดงข้อมูลตำแหน่งที่ตั้งพร้อมอุปกรณ์ป้องกันในระบบจำหน่ายไฟฟ้า ของเขตพื้นที่อำเภอบ้านโฮ่ง ผ่านเว็บไซต์
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-semibold text-amber-900 leading-snug">
+                  โครงงานนักศึกษาวิศวกรรมไฟฟ้า · มหาวิทยาลัยราชมงคลล้านนา ลำปาง
+                </p>
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 mt-1 leading-snug">
+                  ระบบตรวจสอบและแสดงตำแหน่งอุปกรณ์ป้องกันในระบบจำหน่ายไฟฟ้าผ่านเว็บไซต์
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  กรณีศึกษาตำบลป่าพลู อำเภอบ้านโฮ่ง จังหวัดลำพูน
                 </p>
               </div>
             </div>
 
-            {/* Main Headline - High contrast readable soft colors */}
-            <div className="space-y-0.5 sm:space-y-1">
-              <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight drop-shadow-xs break-words">
-                Smart Transformer Load &amp;
-              </h1>
-              <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight text-[#006948] drop-shadow-xs break-words">
-                Protection Management
-              </h1>
-            </div>
-
             {/* Description */}
-            <p className="text-xs sm:text-base text-slate-700 leading-relaxed max-w-2xl break-words">
-              ศูนย์กลางการติดตามสถานะหม้อแปลงไฟฟ้าแบบเรียลไทม์ ตรวจสอบพารามิเตอร์ วิเคราะห์โหลด คำนวณขนาดฟิวส์แรงสูง (High-Voltage Fuse Links) ตามมาตรฐาน กฟภ. พร้อมระบบแผนที่พิกัดดาวเทียมสำหรับทีมช่างหน้างาน
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              ตรวจสอบพิกัดฟิวส์ตัดตอนแรงสูง ดูตำแหน่งหม้อแปลงจำหน่ายบนแผนที่ GPS บันทึกเหตุการณ์ไฟดับและผลการตรวจสอบบำรุงรักษา พร้อมเครื่องมือคำนวณขนาดฟิวส์ตามมาตรฐาน กฟภ.
             </p>
 
-            {/* Equipment Recognition Badge (Soft Pastel Pills) */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-slate-700 pt-0.5">
-              <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white/90 border border-slate-200 font-mono text-emerald-800 flex items-center gap-1.5 shadow-xs backdrop-blur-sm">
-                <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>หม้อแปลงจำหน่ายแขวนเสา &amp; ลานหม้อแปลง</span>
-              </span>
-              <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white/90 border border-slate-200 font-mono text-teal-800 flex items-center gap-1.5 shadow-xs backdrop-blur-sm">
-                <FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>ดรอปเอาท์ฟิวส์คัทเอาท์ (Drop-out Fuse &amp; Fuse Link)</span>
-              </span>
+            {/* Two Utility Quick Buttons (1 neat row on mobile) */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => openIncidentModalForTransformer()}
+                className="inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 sm:py-2 rounded-xl bg-white/95 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-xs sm:text-sm font-semibold text-amber-800 transition-colors cursor-pointer shadow-2xs min-h-[42px] whitespace-nowrap"
+              >
+                <Zap className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>บันทึกไฟดับ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openApprovalModal()}
+                className="inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 sm:py-2 rounded-xl bg-white/95 hover:bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-semibold text-[#006948] transition-colors cursor-pointer shadow-2xs min-h-[42px] whitespace-nowrap"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#006948] shrink-0" />
+                <span>
+                  อนุมัติค่าด่วน
+                  {pendingQuickFieldLogsCount > 0 ? ` (${pendingQuickFieldLogsCount})` : ''}
+                </span>
+              </button>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
+            {/* 3-Button Action Row (Compact on Mobile, Balanced 3 Columns on Laptop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-0.5 max-w-2xl">
               <button
                 type="button"
                 onClick={() => handleNavigate('dashboard')}
-                className="w-full sm:w-auto px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl bg-[#006948] hover:bg-[#00573c] active:scale-[0.98] text-white font-bold text-xs sm:text-base flex items-center justify-center gap-2 sm:gap-2.5 shadow-md shadow-emerald-900/20 border border-emerald-500/40 transition-all cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl sm:rounded-2xl bg-[#006948] hover:bg-[#005238] text-white font-semibold text-sm sm:text-base transition-colors cursor-pointer shadow-sm shadow-emerald-900/15 min-h-[48px] whitespace-nowrap"
               >
-                <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-white shrink-0">
-                  <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
-                </div>
-                <span>กดเริ่มต้นเข้าสู่ระบบ (Start Application)</span>
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>เข้าสู่หน้าจอหลัก</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleOpenLogger('transformer')}
-                className="w-full sm:w-auto px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 border border-amber-400 transition-all cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl sm:rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm sm:text-base transition-colors cursor-pointer shadow-sm shadow-amber-500/20 min-h-[48px] whitespace-nowrap"
               >
-                <ClipboardCheck className="w-4 h-4 text-slate-950 shrink-0" />
-                <span>บันทึกค่าด่วนหน้างาน (+ Quick Log)</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>บันทึกค่าด่วน</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleNavigate('calculator')}
-                className="w-full sm:w-auto px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 border border-slate-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs backdrop-blur-sm transition-all cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl sm:rounded-2xl bg-white hover:bg-emerald-50 text-[#006948] border border-emerald-200 font-semibold text-sm transition-colors cursor-pointer shadow-2xs min-h-[48px] whitespace-nowrap"
               >
-                <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>คำนวณฟิวส์ PEA ด่วน</span>
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>คำนวณฟิวส์ กฟภ.</span>
               </button>
             </div>
 
-            {/* Metric KPI Cards (Bottom Left) - Symmetrical Crisp 3-Card Grid */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1 sm:pt-2 w-full max-w-lg">
-              <div className="bg-white/90 border border-emerald-100 p-3 sm:p-3.5 rounded-xl flex flex-col shadow-xs backdrop-blur-md text-center sm:text-left">
-                <span className="text-[10px] font-mono text-slate-500 uppercase font-semibold truncate">ACTIVE FLEET</span>
-                <span className="text-lg sm:text-2xl font-mono font-bold text-[#006948] mt-0.5">
-                  15 เครื่อง
-                </span>
-                <span className="text-[10px] text-slate-600 mt-0.5 truncate">กฟส.บ้านโฮ่ง</span>
-              </div>
-
-              <div className="bg-white/90 border border-amber-200 p-3 sm:p-3.5 rounded-xl flex flex-col shadow-xs backdrop-blur-md text-center sm:text-left">
-                <span className="text-[10px] font-mono text-slate-500 uppercase font-semibold truncate">PROTECTION</span>
-                <span className="text-lg sm:text-2xl font-mono font-bold text-amber-700 mt-0.5">
-                  7 จุดฟิวส์
-                </span>
-                <span className="text-[10px] text-slate-600 mt-0.5 truncate">ฟีดเดอร์ BGA02</span>
-              </div>
-
-              <div className="bg-white/90 border border-emerald-100 p-3 sm:p-3.5 rounded-xl flex flex-col shadow-xs backdrop-blur-md text-center sm:text-left">
-                <span className="text-[10px] font-mono text-slate-500 uppercase font-semibold truncate">DATABASE</span>
-                <span className="text-lg sm:text-2xl font-mono font-bold text-[#006948] mt-0.5">
-                  Synced
-                </span>
-                <span className="text-[10px] text-slate-600 mt-0.5 truncate">SCADA &amp; Cloud</span>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: Gateways Box (Soft Frosted Glass) */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
-            <div className="bg-white/90 border border-emerald-200/80 rounded-2xl p-4 sm:p-6 shadow-xl backdrop-blur-md flex flex-col gap-3 sm:gap-4 relative">
-              {/* Header inside gateways */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2.5 sm:pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <span className="text-xs font-bold text-emerald-800 uppercase font-mono tracking-wider">
-                    เลือกโมดูลที่ต้องการใช้งาน (SYSTEM GATEWAYS)
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenLogger('transformer')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#006948] hover:bg-[#00573c] text-white font-bold text-[11px] shadow-xs transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>บันทึกค่าด่วน</span>
-                  </button>
-                  <span className="text-[10px] font-mono text-slate-500 hidden sm:inline">Single Central DB</span>
-                </div>
-              </div>
-
-              {/* Gateway 1: Public Overview Dashboard */}
+            {/* Compact KPI Mini-Cards Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1 max-w-2xl">
               <button
                 type="button"
                 onClick={() => handleNavigate('dashboard')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-50/90 hover:bg-emerald-50/90 border border-slate-200/80 hover:border-emerald-300 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-2xs"
+                className="bg-white/95 rounded-2xl border border-slate-200 hover:border-emerald-300 p-3.5 text-left shadow-xs transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-800 group-hover:scale-105 transition-transform shrink-0">
-                    <LayoutDashboard className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-[#006948] transition-colors truncate">
-                        Public Overview Dashboard
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
-                        เปิดดูทันที
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      แดชบอร์ดภาพรวมหม้อแปลงไฟฟ้า สถานะโหลด (ปกติ / เฝ้าระวัง / วิกฤต)
-                    </p>
-                  </div>
+                <div className="text-[11px] font-medium text-slate-500 truncate">อุปกรณ์ป้องกันแรงสูง</div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-[#006948] tabular-nums">
+                    {lineCutouts.length}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-700">จุด</span>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#006948] group-hover:translate-x-1 transition-all shrink-0" />
+                <div className="text-[11px] text-slate-500 mt-0.5 truncate">BGA02</div>
               </button>
 
-              {/* Gateway 2: Transformer Detail & GPS Map */}
               <button
                 type="button"
                 onClick={() => handleNavigate('detail')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-50/90 hover:bg-teal-50/90 border border-slate-200/80 hover:border-teal-300 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-2xs"
+                className="bg-white/95 rounded-2xl border border-amber-200/90 hover:border-amber-300 p-3.5 text-left shadow-xs transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-teal-100 border border-teal-200 flex items-center justify-center text-teal-800 group-hover:scale-105 transition-transform shrink-0">
-                    <MapPin className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-800 transition-colors truncate">
-                        Transformer Detail &amp; GPS Map
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-teal-100 text-teal-800 border border-teal-200 shrink-0">
-                        พิกัดเสาไฟ
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      ข้อมูลวิศวกรรมเชิงลึก แผนที่ดาวเทียม และปุ่มเปิดพิกัด Google Maps
-                    </p>
-                  </div>
+                <div className="text-[11px] font-medium text-slate-500 truncate">หม้อแปลงจำหน่าย</div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-amber-600 tabular-nums">
+                    {transformers.length}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-700">เครื่อง</span>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-1 transition-all shrink-0" />
+                <div className="text-[11px] text-slate-500 mt-0.5 truncate">กฟภ.บ้านโฮ่ง จ.ลำพูน</div>
               </button>
 
-              {/* Gateway 2.5: Line Cutout Management & Load Sizing */}
-              <div
-                onClick={() => handleNavigate('linecutout')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-amber-50/80 hover:bg-amber-100/90 border border-amber-300 hover:border-amber-400 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-xs"
+              <button
+                type="button"
+                onClick={() => handleNavigate('reliability')}
+                className="bg-white/95 rounded-2xl border border-amber-200/70 hover:border-amber-300 p-3.5 text-left shadow-xs transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-200 border border-amber-300 flex items-center justify-center text-amber-900 group-hover:scale-105 transition-transform shrink-0">
-                    <Layers className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-amber-800 transition-colors truncate">
-                        ฟิวส์ตัดไลน์สายสาขา (Line Cutout)
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-200 text-amber-900 border border-amber-300 shrink-0 font-bold">
-                        คำนวณ &amp; บันทึกค่า
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      รวมโหลดหม้อแปลงในฟิวส์ตัดไลน์ คำนวณขนาดฟิวส์ใหม่ และดูรายชื่อหม้อแปลงในสาย
-                    </p>
-                  </div>
+                <div className="text-[11px] font-medium text-slate-500 truncate">เหตุการณ์ไฟดับสะสม</div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-amber-700 tabular-nums">
+                    {totalOutages}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-700">ครั้ง</span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenLogger('linecutout');
-                    }}
-                    className="p-1 px-2 rounded-md bg-amber-200/90 hover:bg-amber-300 text-amber-950 font-bold text-[10px] border border-amber-300/80 transition-colors cursor-pointer"
-                    title="บันทึกค่าฟิวส์ตัดไลน์ทันที"
-                  >
-                    + บันทึกค่า
-                  </button>
-                  <ChevronRight className="w-4 h-4 text-amber-700 group-hover:translate-x-1 transition-all" />
+                <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums truncate">
+                  รวม {totalOutageMinutes.toLocaleString()} นาที
                 </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openApprovalModal()}
+                className="bg-white/95 rounded-2xl border border-emerald-200/80 hover:border-emerald-300 p-3.5 text-left shadow-xs transition-all cursor-pointer"
+              >
+                <div className="text-[11px] font-medium text-slate-500 truncate">บันทึกค่าด่วนรออนุมัติ</div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-[#006948] tabular-nums">
+                    {pendingQuickFieldLogsCount}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-700">รายการ</span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5 truncate">เปิดศูนย์ตรวจสอบและอนุมัติ</div>
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Module Directory & Recent Records */}
+          <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-5">
+            {/* TOP CARD: Module Directory */}
+            <div className="bg-white/95 backdrop-blur-sm rounded-2xl sm:rounded-3xl border border-emerald-200/80 shadow-xl shadow-emerald-950/5 p-4 sm:p-5 flex flex-col gap-3">
+              {/* Card Header */}
+              <div className="pb-1 flex items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-sm sm:text-base text-slate-900">
+                  เมนูหลักของระบบ
+                </h2>
+                <span className="text-xs font-mono text-slate-500 tabular-nums">
+                  {moduleLinks.length} เมนู
+                </span>
               </div>
 
-              {/* Gateway 2.8: Inspection & Testing Module (Form ข-2 มป.11-ป.68) */}
-              <button
-                type="button"
-                onClick={() => handleNavigate('inspection')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-50/90 hover:bg-emerald-50/90 border border-slate-200/80 hover:border-emerald-300 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-2xs"
-              >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-800 group-hover:scale-105 transition-transform shrink-0">
-                    <ClipboardCheck className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-[#006948] transition-colors truncate">
-                        แบบบันทึกผลการตรวจสอบ (มป.11-ป.68)
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 font-bold">
-                        บันทึกค่าหน้างาน
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      แบบฟอร์ม มป.11 ข-2 บันทึกผลทดสอบ Insulation, Oil BDV, Winding Resistance และค่าตรวจเช็ค
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#006948] group-hover:translate-x-1 transition-all shrink-0" />
-              </button>
+              {/* Stacked Individual Module Cards */}
+              <div className="flex flex-col gap-2">
+                {moduleLinks.map((item) => {
+                  if (item.featured) {
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleNavigate(item.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') handleNavigate(item.id);
+                        }}
+                        className="w-full text-left p-3 sm:p-3.5 rounded-2xl bg-amber-50/90 hover:bg-amber-50 border border-amber-300 shadow-2xs transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 group cursor-pointer"
+                      >
+                        <div className="flex items-start sm:items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shrink-0 shadow-2xs">
+                            {item.icon}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-sm text-slate-900 leading-snug">
+                              {item.title}
+                            </div>
+                            <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 leading-relaxed">
+                              {item.description}
+                            </p>
+                          </div>
+                        </div>
 
-              {/* Gateway 3: PEA Fuse Sizing Calculator */}
-              <button
-                type="button"
-                onClick={() => handleNavigate('calculator')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-50/90 hover:bg-amber-50/90 border border-slate-200/80 hover:border-amber-300 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-2xs"
-              >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-800 group-hover:scale-105 transition-transform shrink-0">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-amber-800 transition-colors truncate">
-                        PEA Fuse Sizing Calculator
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-                        สูตร กฟภ.
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      คำนวณ Full Load Current, Fuse Link Type K/T ตามเกณฑ์มาตรฐาน กฟภ.
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 group-hover:translate-x-1 transition-all shrink-0" />
-              </button>
+                        <div className="flex items-center justify-end gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenLogger('linecutout');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[34px]"
+                          >
+                            + บันทึกค่า
+                          </button>
+                          <ChevronRight className="w-4 h-4 text-amber-700 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                      </div>
+                    );
+                  }
 
-              {/* Gateway 4: Backend Management (Admin) */}
-              <button
-                type="button"
-                onClick={() => handleNavigate('admin')}
-                className="w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-50/90 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300 transition-all flex items-center justify-between gap-2.5 sm:gap-3 group cursor-pointer shadow-2xs"
-              >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/80 border border-slate-300 flex items-center justify-center text-slate-700 group-hover:scale-105 transition-transform shrink-0">
-                    <Lock className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-slate-800 transition-colors truncate">
-                        Backend Management (Admin)
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 border border-slate-300 shrink-0">
-                        ความปลอดภัย
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 line-clamp-1 break-words">
-                      จัดการฐานข้อมูลหม้อแปลง (CRUD), อนุมัติวิศวกรผู้ใช้งาน
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-1 transition-all shrink-0" />
-              </button>
+                  const iconStyle =
+                    item.accent === 'amber'
+                      ? 'bg-amber-50 border border-amber-200 text-amber-600'
+                      : item.accent === 'slate'
+                      ? 'bg-slate-50 border border-slate-200 text-slate-600'
+                      : 'bg-emerald-50 border border-emerald-200 text-[#006948]';
 
-              {/* Card Footer notice */}
-              <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-[#006948] shrink-0" />
-                  <span>สลับเมนูได้ตลอดเวลาผ่านแถบเมนูด้านซ้ายและด้านล่าง</span>
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNavigate(item.id)}
+                      className="w-full text-left p-3 sm:p-3.5 rounded-2xl bg-white hover:bg-emerald-50/40 border border-slate-200/90 hover:border-emerald-300 transition-colors flex items-center justify-between gap-2.5 group cursor-pointer"
+                    >
+                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${iconStyle}`}>
+                          {item.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+                            <span className="font-semibold text-sm text-slate-900 group-hover:text-[#006948] transition-colors leading-snug">
+                              {item.title}
+                            </span>
+                            {item.meta && (
+                              <span className="text-xs font-mono text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
+                                · {item.meta}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-2 mt-0.5 leading-relaxed">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#006948] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Card Bottom Footer */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-slate-500">
+                  <Check className="w-3.5 h-3.5 text-[#006948]" />
+                  <span>ระบบพร้อมใช้งาน</span>
                 </span>
-                <span className="font-mono text-[#006948] font-semibold">Ready</span>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('dashboard')}
+                  className="font-semibold text-[#006948] hover:underline cursor-pointer"
+                >
+                  เข้าสู่หน้าจอหลัก
+                </button>
               </div>
             </div>
 
-            {/* Recent Saved Records Preview Card */}
+            {/* BOTTOM CARD: Recent Saved Field Records */}
             {recentRecords.length > 0 && (
-              <div className="bg-white/90 border border-emerald-200/80 rounded-2xl p-4 shadow-md backdrop-blur-md space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Activity className="w-4 h-4 text-emerald-600" />
-                    <span>ข้อมูลที่บันทึกล่าสุด (Recent Saved Records)</span>
-                  </span>
+              <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-emerald-200/80 shadow-xl shadow-emerald-950/5 p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#006948]" />
+                    <span>บันทึกค่าภาคสนามล่าสุด</span>
+                  </h2>
                   <button
                     type="button"
                     onClick={() => handleOpenLogger('transformer')}
-                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
+                    className="text-xs font-semibold text-[#006948] hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    + บันทึกค่าใหม่
+                    + เพิ่มบันทึกใหม่
                   </button>
                 </div>
 
-                <div className="space-y-1.5">
-                  {recentRecords.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-2 rounded-xl bg-slate-50 hover:bg-emerald-50/50 border border-slate-200/70 transition-colors flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono font-bold text-emerald-800 text-[11px] px-1.5 py-0.2 rounded bg-emerald-100 border border-emerald-200 shrink-0">
-                          {item.targetId}
-                        </span>
-                        <span className="text-slate-700 truncate text-[11px]">{item.targetName}</span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">{item.dateText}</span>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-mono">
-                          {item.tag}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex flex-col gap-2">
+                  {recentRecords.map((item) => {
+                    const st = getStatusLabel(item.approvalStatus);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openApprovalModal(item.id)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-50/90 hover:bg-emerald-50/50 border border-slate-200/80 hover:border-emerald-200 transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-[#006948] border border-emerald-200 shrink-0">
+                            {item.targetId}
+                          </span>
+                          <span className="text-xs text-slate-800 font-medium truncate">
+                            {item.targetName}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] text-slate-400 hidden sm:inline whitespace-nowrap">
+                            {item.dateText}
+                          </span>
+                          <span className={`text-[11px] font-semibold hidden sm:inline whitespace-nowrap ${st.cls}`}>
+                            {st.text}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 whitespace-nowrap tabular-nums">
+                            {item.valueText}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </section>
       </main>
 
-      {/* Quick Field Log Modal for saving values */}
+      {/* Clean Minimal Footer */}
+      <footer className="w-full border-t border-emerald-100/90 bg-white/90 py-4 px-4 sm:px-8 text-xs text-slate-500 z-10">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span className="text-center sm:text-left">
+            ระบบตรวจสอบและแสดงตำแหน่งอุปกรณ์ป้องกันในระบบจำหน่ายไฟฟ้าผ่านเว็บไซต์ : กรณีศึกษาตำบลป่าพลู อำเภอบ้านโฮ่ง จังหวัดลำพูน
+          </span>
+          <span className="shrink-0 whitespace-nowrap">มหาวิทยาลัยราชมงคลล้านนา ลำปาง (RMUTL)</span>
+        </div>
+      </footer>
+
       <QuickFieldLogModal
         isOpen={isLoggerOpen}
         onClose={() => setIsLoggerOpen(false)}

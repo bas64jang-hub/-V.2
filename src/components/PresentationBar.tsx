@@ -44,7 +44,7 @@ export const PresentationBar: React.FC = () => {
           {/* Left: Device Presentation Modes (โชว์ในคอม / ไอแพด / โทรศัพท์) */}
           <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-start">
             <div className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold tracking-wide">
-              <span className="hidden xs:inline text-amber-400 font-bold uppercase text-[10px] bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+              <span className="hidden xs:inline text-amber-400 font-bold uppercase text-xs bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
                 โหมดแสดงผล
               </span>
               <span className="text-[11px] text-slate-300 font-medium">อุปกรณ์:</span>
@@ -186,7 +186,7 @@ export const PresentationBar: React.FC = () => {
                     title={`หน้า ${page.number}: ${page.label} (${page.subtext})`}
                   >
                     <span
-                      className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${
+                      className={`w-4 h-4 rounded-full flex items-center justify-center text-xs font-black ${
                         isActive ? 'bg-white text-[#006948]' : 'bg-slate-800 text-slate-300'
                       }`}
                     >

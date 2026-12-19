@@ -5,20 +5,17 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Filter,
   Plus,
   Search,
   ShieldAlert,
   Trash2,
   User,
-  Wrench,
   Zap,
-  ArrowRight,
-  ExternalLink,
-  ChevronRight,
   Calendar,
-  Layers,
   FileText,
+  Download,
+  BarChart3,
+  Pencil,
 } from 'lucide-react';
 
 export const IncidentHistoryView: React.FC = () => {
@@ -28,19 +25,84 @@ export const IncidentHistoryView: React.FC = () => {
     deleteTransformerIncident,
     saveTransformerIncident,
     openIncidentModalForTransformer,
+    setEditingIncident,
+    setIncidentTargetTransformerId,
+    setIsIncidentModalOpen,
     setSelectedId,
     setActiveTab,
     showToast,
   } = useTransformers();
 
   const [filterTransformerId, setFilterTransformerId] = useState<string>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'mismatch' | 'standard'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'mismatch' | 'standard' | 'outage'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const handleEditIncident = (inc: TransformerIncidentLog) => {
+    setIncidentTargetTransformerId(inc.transformerId);
+    setEditingIncident(inc);
+    setIsIncidentModalOpen(true);
+  };
 
   // Count incidents with mismatch
   const mismatchCount = transformerIncidents.filter(
     (inc) => inc.status === 'pending_standard_replacement' || !inc.isFuseMatchOriginal
   ).length;
+
+  // Power Outage Statistics Aggregation (การบันทึกเหตุการณ์ไฟดับ เป็นจำนวนครั้งและจำนวนเวลา)
+  const outageStats = React.useMemo(() => {
+    let totalCount = 0;
+    let totalMinutes = 0;
+    let incidentOutageCount = 0;
+    const trOutageMap: Record<string, { count: number; minutes: number; name: string }> = {};
+
+    transformerIncidents.forEach((inc) => {
+      if (inc.isPowerOutage !== false) {
+        incidentOutageCount += 1;
+        const count = inc.outageCount !== undefined ? inc.outageCount : 1;
+        const mins = inc.outageDurationMinutes !== undefined ? inc.outageDurationMinutes : 0;
+        totalCount += count;
+        totalMinutes += mins;
+
+        if (!trOutageMap[inc.transformerId]) {
+          trOutageMap[inc.transformerId] = { count: 0, minutes: 0, name: inc.transformerName };
+        }
+        trOutageMap[inc.transformerId].count += count;
+        trOutageMap[inc.transformerId].minutes += mins;
+      }
+    });
+
+    let topTrId = '-';
+    let topTrCount = 0;
+    let topTrName = '';
+    Object.entries(trOutageMap).forEach(([id, data]) => {
+      if (data.count > topTrCount) {
+        topTrCount = data.count;
+        topTrId = id;
+        topTrName = data.name;
+      }
+    });
+
+    const avgMinutes = totalCount > 0 ? Math.round(totalMinutes / totalCount) : 0;
+
+    return {
+      totalCount,
+      totalMinutes,
+      incidentOutageCount,
+      avgMinutes,
+      topTrId,
+      topTrCount,
+      topTrName,
+    };
+  }, [transformerIncidents]);
+
+  const formatDurationText = (mins: number) => {
+    if (!mins || mins <= 0) return '0 นาที';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h === 0) return `${m} นาที`;
+    if (m === 0) return `${h} ชม.`;
+    return `${h} ชม. ${m} นาที`;
+  };
 
   // Filtered incidents
   const filteredIncidents = transformerIncidents.filter((inc) => {
@@ -53,6 +115,8 @@ export const IncidentHistoryView: React.FC = () => {
       }
     } else if (filterStatus === 'standard') {
       if (!inc.isFuseMatchOriginal) return false;
+    } else if (filterStatus === 'outage') {
+      if (inc.isPowerOutage === false) return false;
     }
 
     if (searchQuery.trim() !== '') {
@@ -89,54 +153,117 @@ export const IncidentHistoryView: React.FC = () => {
     );
   };
 
+  const handleExportCsv = () => {
+    if (filteredIncidents.length === 0) {
+      showToast('ไม่มีข้อมูลเหตุการณ์สำหรับส่งออก', 'NO_DATA', 'info');
+      return;
+    }
+
+    const headers = [
+      'รหัสเหตุการณ์',
+      'รหัสหม้อแปลง',
+      'ชื่อหม้อแปลง',
+      'พื้นที่/สายป้อน',
+      'วันที่เกิดเหตุ',
+      'เวลาเกิดเหตุ',
+      'เกิดไฟดับหรือไม่',
+      'จำนวนครั้งไฟดับ(ครั้ง)',
+      'เวลาเริ่มไฟดับ',
+      'เวลาจ่ายไฟคืน',
+      'ระยะเวลาไฟดับ(นาที)',
+      'ผู้ใช้ไฟที่กระทบ(ราย)',
+      'ประเภทสาเหตุ',
+      'สาเหตุการดับ',
+      'อาการที่พบ',
+      'การแก้ไข',
+      'ฟิวส์เดิม',
+      'ฟิวส์มาตรฐาน',
+      'ฟิวส์ที่เปลี่ยนใหม่',
+      'สถานะความสอดคล้อง',
+      'ช่างผู้ปฏิบัติงาน',
+      'สังกัด',
+      'เลขที่ใบสั่งงาน',
+      'หมายเหตุ',
+    ];
+
+    const rows = filteredIncidents.map((inc) => [
+      `"${inc.id}"`,
+      `"${inc.transformerId}"`,
+      `"${inc.transformerName?.replace(/"/g, '""') || ''}"`,
+      `"${inc.area?.replace(/"/g, '""') || ''}"`,
+      `"${inc.incidentDate}"`,
+      `"${inc.incidentTime}"`,
+      `"${inc.isPowerOutage !== false ? 'ใช่' : 'ไม่ใช่'}"`,
+      `"${inc.outageCount !== undefined ? inc.outageCount : (inc.isPowerOutage !== false ? 1 : 0)}"`,
+      `"${inc.outageStartTime || ''}"`,
+      `"${inc.outageEndTime || ''}"`,
+      `"${inc.outageDurationMinutes !== undefined ? inc.outageDurationMinutes : 0}"`,
+      `"${inc.affectedMetersCount || 0}"`,
+      `"${inc.outageCategory || ''}"`,
+      `"${inc.causeDetail?.replace(/"/g, '""') || inc.causeLabel || ''}"`,
+      `"${inc.symptoms?.replace(/"/g, '""') || ''}"`,
+      `"${inc.actionTaken?.replace(/"/g, '""') || ''}"`,
+      `"${inc.originalFuse || ''}"`,
+      `"${inc.standardFuse || ''}"`,
+      `"${inc.newFuseInstalled || ''}"`,
+      `"${inc.isFuseMatchOriginal ? 'ตรงมาตรฐาน' : 'ไม่ตรงมาตรฐาน'}"`,
+      `"${inc.linemanName?.replace(/"/g, '""') || ''}"`,
+      `"${inc.crewDept?.replace(/"/g, '""') || ''}"`,
+      `"${inc.ticketNumber || ''}"`,
+      `"${inc.notes?.replace(/"/g, '""') || ''}"`,
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `PEA_Power_Outage_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('ดาวน์โหลดรายงานประวัติไฟดับ (CSV) สำเร็จ', 'EXPORT_SUCCESS', 'success');
+  };
+
   return (
-    <div className="flex flex-col gap-6 w-full animate-fade-in">
-      {/* Top Banner Notice */}
-      <div className="w-full bg-slate-100 px-4 sm:px-6 py-2.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-[#006948]" />
-          <p className="text-xs text-slate-700">
-            <strong className="font-semibold text-[#006948]">ระบบประวัติการเข้าทำงานเมื่อเกิดเหตุ (Incident History Log):</strong> บันทึกการเปลี่ยนฟิวส์และตรวจสอบความสอดคล้องกับมาตรฐาน กฟภ. แยกประวัติรายหม้อแปลง
+    <div className="flex flex-col gap-5 w-full">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-500">
+            ตำบลป่าพลู อำเภอบ้านโฮ่ง จังหวัดลำพูน · BGA02
+          </p>
+          <h1 className="text-2xl sm:text-[28px] font-bold text-slate-900 tracking-tight mt-0.5 leading-tight">
+            แจ้งประวัติเหตุการณ์ที่เข้าไปแก้ไขหน้างาน
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            บันทึกรายงานการเข้าแก้ไขหน้างาน การเปลี่ยนฟิวส์ และติดตามรายการที่ต้องปรับให้ตรงมาตรฐาน กฟภ.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10px] font-mono uppercase text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-xs">
-            LIVE FLEET INCIDENT AUDIT
-          </span>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setActiveTab('reliability')}
+            className="h-10 px-3.5 rounded-xl bg-white hover:bg-emerald-50 text-[#006948] border border-emerald-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>ดูไฟดับ SAIFI / SAIDI</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openIncidentModalForTransformer()}
+            className="h-10 px-4 rounded-xl bg-[#006948] hover:bg-[#005238] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>แจ้งเหตุแก้ไขหน้างาน</span>
+          </button>
         </div>
       </div>
 
-      {/* Hero Header Card */}
-      <div className="bg-linear-to-r from-emerald-900 via-[#006948] to-teal-900 text-white p-5 sm:p-7 rounded-2xl sm:rounded-3xl shadow-md border border-emerald-700/40 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-start sm:items-center gap-4">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-emerald-200 shrink-0 shadow-xs">
-            <ShieldAlert className="w-7 h-7 sm:w-8 sm:h-8" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight">
-                ประวัติการเข้าทำงานเมื่อเกิดเหตุ (Incident History)
-              </h1>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-100 border border-emerald-300/30">
-                แยกตามหม้อแปลง
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-2xl leading-relaxed">
-              บันทึกเหตุการณ์ฉุกเฉิน การเปลี่ยนฟิวส์ลิงค์ และระบบตรวจสอบอัตโนมัติว่าฟิวส์ที่เปลี่ยนใหม่ตรงกับฟิวส์เดิมหรือไม่ พร้อมแจ้งเตือนทีมซ่อมแซมในอนาคตให้เปลี่ยนฟิวส์ให้ตรงกับมาตรฐาน
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => openIncidentModalForTransformer()}
-          className="px-5 py-3 rounded-xl bg-white hover:bg-emerald-50 text-[#006948] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer shrink-0 self-stretch sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>➕ เขียนรายงานเข้าทำงานเมื่อเกิดเหตุ</span>
-        </button>
-      </div>
+      <div className="flex flex-col gap-5 w-full">
 
       {/* Highlight Mismatch Banner if any */}
       {mismatchCount > 0 && (
@@ -150,7 +277,7 @@ export const IncidentHistoryView: React.FC = () => {
                 <h3 className="text-sm sm:text-base font-bold text-amber-950">
                   มีหม้อแปลง {mismatchCount} เครื่องที่ฟิวส์ที่เปลี่ยนใหม่ไม่ตรงกับมาตรฐานเดิม
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-200 text-amber-900 border border-amber-300">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-200 text-amber-900 border border-amber-300">
                   ต้องดำเนินการแก้ไขในอนาคต
                 </span>
               </div>
@@ -169,6 +296,94 @@ export const IncidentHistoryView: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* Power Outage Overview KPI Cards Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Card 1: Outage Count */}
+        <div className="bg-white p-4 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+              จำนวนครั้งที่ไฟดับรวม
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700">
+              <Zap className="w-4 h-4 fill-current" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl sm:text-3xl font-mono font-black text-slate-900">
+              {outageStats.totalCount}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">ครั้ง</span>
+          </div>
+          <span className="text-xs text-amber-800 font-semibold mt-1">
+            จาก {outageStats.incidentOutageCount} รายงานเหตุการณ์
+          </span>
+        </div>
+
+        {/* Card 2: Total Duration */}
+        <div className="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#006948]">
+              ระยะเวลาไฟดับรวมสะสม
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center text-[#006948]">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-xl sm:text-2xl font-mono font-black text-[#006948]">
+              {formatDurationText(outageStats.totalMinutes)}
+            </span>
+          </div>
+          <span className="text-xs text-slate-500 font-mono font-bold mt-1">
+            รวม {outageStats.totalMinutes.toLocaleString()} นาที
+          </span>
+        </div>
+
+        {/* Card 3: Avg Duration */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              เฉลี่ยเวลาดับต่อครั้ง
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <FileText className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl sm:text-3xl font-mono font-black text-slate-800">
+              {outageStats.avgMinutes}
+            </span>
+            <span className="text-xs text-slate-500 font-bold">นาที/ครั้ง</span>
+          </div>
+          <span className="text-xs text-slate-500 font-semibold mt-1">
+            {formatDurationText(outageStats.avgMinutes)} โดยเฉลี่ย
+          </span>
+        </div>
+
+        {/* Card 4: Most Affected Transformer */}
+        <div className="bg-white p-4 rounded-2xl border border-orange-200 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-orange-900">
+              หม้อแปลงที่ดับบ่อยสุด
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-orange-100 flex items-center justify-center text-orange-700">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5 truncate">
+            <span className="text-base sm:text-lg font-mono font-black text-slate-900 truncate">
+              {outageStats.topTrId}
+            </span>
+            <span className="text-xs font-bold text-orange-700">
+              ({outageStats.topTrCount} ครั้ง)
+            </span>
+          </div>
+          <span className="text-xs text-slate-500 truncate mt-1">
+            {outageStats.topTrName || 'ไม่มีข้อมูล'}
+          </span>
+        </div>
+      </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -193,7 +408,7 @@ export const IncidentHistoryView: React.FC = () => {
           </div>
 
           {/* Status Tabs */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-wrap">
             <button
               type="button"
               onClick={() => setFilterStatus('all')}
@@ -207,6 +422,20 @@ export const IncidentHistoryView: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setFilterStatus('outage')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                filterStatus === 'outage'
+                  ? 'bg-amber-600 text-white shadow-xs font-bold'
+                  : 'text-amber-800 hover:bg-amber-100/50'
+              }`}
+            >
+              <span>⚡ เกิดไฟดับ</span>
+              <span className="text-xs px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 font-bold">
+                {outageStats.totalCount} ครั้ง
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={() => setFilterStatus('mismatch')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterStatus === 'mismatch'
@@ -215,7 +444,7 @@ export const IncidentHistoryView: React.FC = () => {
               }`}
             >
               <span>⚠️ รอแก้ไขฟิวส์</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 font-bold">
+              <span className="text-xs px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 font-bold">
                 {mismatchCount}
               </span>
             </button>
@@ -233,16 +462,28 @@ export const IncidentHistoryView: React.FC = () => {
           </div>
         </div>
 
-        {/* Search Input */}
-        <div className="relative min-w-[200px] sm:min-w-[260px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="ค้นหาหม้อแปลง, ช่าง, เลขที่..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]"
-          />
+        {/* Search Input & Export Button */}
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-[180px] sm:min-w-[240px] flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="ค้นหาหม้อแปลง, ช่าง, เลขที่..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 focus:bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#006948]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="px-3 py-2 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-[#006948] border border-slate-300 hover:border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-2xs"
+            title="ส่งออกรายงานประวัติเหตุการณ์และสถิติไฟดับเป็นไฟล์ Excel (CSV)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ส่งออก CSV</span>
+          </button>
         </div>
       </div>
 
@@ -310,7 +551,7 @@ export const IncidentHistoryView: React.FC = () => {
                           <span>{incident.transformerName}</span>
                         </button>
                         <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full ${
                             isMismatch
                               ? 'bg-amber-100 text-amber-800 border border-amber-300'
                               : 'bg-emerald-100 text-[#006948] border border-emerald-200'
@@ -340,6 +581,15 @@ export const IncidentHistoryView: React.FC = () => {
 
                     <button
                       type="button"
+                      onClick={() => handleEditIncident(incident)}
+                      className="p-1.5 text-slate-500 hover:text-[#006948] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                      title="แก้ไขช่วงเวลาไฟดับและรายละเอียดเหตุการณ์"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => deleteTransformerIncident(incident.id)}
                       className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                       title="ลบรายการประวัตินี้"
@@ -349,26 +599,77 @@ export const IncidentHistoryView: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Power Outage Event Information Banner */}
+                {incident.isPowerOutage !== false && (
+                  <div className="bg-linear-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-xl p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold shrink-0 shadow-2xs">
+                        <Zap className="w-4 h-4 fill-current" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1">
+                            <span>ไฟฟ้าดับ:</span>
+                            <strong className="text-base text-amber-900">{incident.outageCount || 1}</strong>
+                            <span>ครั้ง</span>
+                          </span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-xs sm:text-sm font-bold text-[#006948] flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>ระยะเวลาดับ:</span>
+                            <strong className="text-base">{formatDurationText(incident.outageDurationMinutes || 0)}</strong>
+                            <span className="font-mono text-xs text-slate-500 font-normal">({incident.outageDurationMinutes || 0} นาที)</span>
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 flex items-center gap-2 mt-0.5 flex-wrap">
+                          {incident.outageStartTime && (
+                            <span>
+                              ช่วงเวลา: <strong>{incident.incidentDate} {incident.outageStartTime} น.</strong>
+                              {' – '}
+                              <strong>
+                                {incident.outageEndDate && incident.outageEndDate !== incident.incidentDate
+                                  ? `${incident.outageEndDate} `
+                                  : ''}
+                                {incident.outageEndTime || '-'} น.
+                              </strong>
+                            </span>
+                          )}
+                          {incident.affectedMetersCount && (
+                            <>
+                              <span>•</span>
+                              <span>ผู้ใช้ไฟที่กระทบ: <strong>{incident.affectedMetersCount} ราย</strong></span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900 font-bold shrink-0 shadow-2xs">
+                      ⚡ OUTAGE RECORDED
+                    </span>
+                  </div>
+                )}
+
                 {/* Symmetrical 3-Column Fuse Specs Card */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex flex-col justify-between">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">
+                    <span className="text-xs uppercase font-bold text-slate-400">
                       ขนาดฟิวส์เดิมของหม้อแปลง
                     </span>
                     <div className="font-mono text-xl font-bold text-slate-800 mt-0.5">
                       {incident.originalFuse}
                     </div>
-                    <span className="text-[10px] text-slate-500 mt-1">สเปกก่อนเกิดเหตุ</span>
+                    <span className="text-xs text-slate-500 mt-1">สเปกก่อนเกิดเหตุ</span>
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex flex-col justify-between">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">
+                    <span className="text-xs uppercase font-bold text-slate-400">
                       ขนาดฟิวส์มาตรฐาน กฟภ.
                     </span>
                     <div className="font-mono text-xl font-bold text-[#006948] mt-0.5">
                       {incident.standardFuse}
                     </div>
-                    <span className="text-[10px] text-[#006948] font-semibold mt-1">
+                    <span className="text-xs text-[#006948] font-semibold mt-1">
                       ตามตารางเกณฑ์ กฟภ.
                     </span>
                   </div>
@@ -380,7 +681,7 @@ export const IncidentHistoryView: React.FC = () => {
                         : 'bg-emerald-50/70 border-emerald-300'
                     }`}
                   >
-                    <span className="text-[10px] uppercase font-bold text-slate-500">
+                    <span className="text-xs uppercase font-bold text-slate-500">
                       ขนาดฟิวส์ที่เปลี่ยนใหม่
                     </span>
                     <div
@@ -391,7 +692,7 @@ export const IncidentHistoryView: React.FC = () => {
                       {incident.newFuseInstalled}
                     </div>
                     <span
-                      className={`text-[10px] font-bold mt-1 ${
+                      className={`text-xs font-bold mt-1 ${
                         isMismatch ? 'text-amber-800' : 'text-emerald-700'
                       }`}
                     >
@@ -467,6 +768,7 @@ export const IncidentHistoryView: React.FC = () => {
           })}
         </div>
       )}
+      </div>
     </div>
   );
 };

@@ -1,22 +1,13 @@
 import React from 'react';
 import { useTransformers } from '../context/TransformerContext';
-import { NavTab, UserRole } from '../types';
 import {
-  Zap,
-  Home,
-  LayoutDashboard,
-  MapPin,
-  Calculator,
   ShieldCheck,
-  Layers,
-  User,
-  Radio,
   Menu,
   X,
-  Cloud,
   RefreshCw,
   Compass,
-  ClipboardCheck,
+  Key,
+  RotateCcw,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -28,142 +19,136 @@ export const Header: React.FC<HeaderProps> = ({
   mobileMenuOpen = false,
   setMobileMenuOpen = (_open: boolean) => {},
 }) => {
-  const { activeTab, setActiveTab, userRole, triggerSync, openNearbyModal, isLocating } = useTransformers();
-
-  const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'landing', label: 'หน้าเริ่ม', icon: <Home className="w-4 h-4" /> },
-    { id: 'dashboard', label: 'อุปกรณ์ป้องกัน (7 จุด)', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'detail', label: 'พิกัด/แผนที่ (15 TR)', icon: <MapPin className="w-4 h-4" /> },
-    { id: 'calculator', label: 'คำนวณฟิวส์', icon: <Calculator className="w-4 h-4" /> },
-    { id: 'admin', label: 'จัดการแอดมิน', icon: <ShieldCheck className="w-4 h-4" /> },
-  ];
+  const {
+    setActiveTab,
+    userRole,
+    triggerSync,
+    openNearbyModal,
+    isLocating,
+    openApprovalModal,
+    pendingQuickFieldLogsCount,
+    rejectedQuickFieldLogsCount,
+    openLoginModal,
+  } = useTransformers();
 
   return (
-    <header className="fixed top-0 left-0 right-0 w-full z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
-      <div className="h-14 sm:h-16 w-full px-3 sm:px-6 flex items-center justify-between gap-2 max-w-[1720px] mx-auto">
-        {/* Brand & Subtitle */}
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+    <header className="fixed top-0 left-0 right-0 w-full z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+      <div className="h-[56px] lg:h-[64px] w-full px-2.5 sm:px-5 lg:px-6 xl:px-8 flex items-center justify-between gap-2 sm:gap-4 max-w-[1440px] mx-auto">
+        {/* Zone 1: Menu Trigger + Clean Brand Logo */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors shrink-0"
-            aria-label="Toggle navigation menu"
+            className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label="เปิดหรือปิดเมนูนำทาง"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <div
+          <button
+            type="button"
             onClick={() => setActiveTab('landing')}
-            className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group min-w-0"
+            className="flex items-center gap-2 cursor-pointer min-w-0 text-left min-h-[40px]"
+            title="ระบบตรวจสอบและแสดงตำแหน่งอุปกรณ์ป้องกันในระบบจำหน่ายไฟฟ้าผ่านเว็บไซต์ : กรณีศึกษาตำบลป่าพลู อำเภอบ้านโฮ่ง จังหวัดลำพูน"
           >
-            {/* RMUTL Official Emblem in Header */}
-            <div className="h-7 sm:h-9 w-auto px-1 sm:px-1.5 py-0.5 bg-white border border-amber-300/70 rounded-lg flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
-              <img
-                src="/rmutl-logo.png"
-                alt="มทร.ล้านนา (RMUTL)"
-                className="h-full w-auto object-contain"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-            <div className="hidden xs:flex w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#006948] items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105 shrink-0">
-              <Zap className="w-3.5 h-3.5 sm:w-5 sm:h-5 fill-current" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <div className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight leading-tight group-hover:text-[#006948] transition-colors truncate">
-                <span className="hidden sm:inline">Smart Transformer Load &amp; Protection</span>
-                <span className="sm:hidden font-bold">PEA Smart Grid</span>
-              </div>
-              <div className="text-[9px] sm:text-[10px] text-slate-500 font-medium tracking-wide uppercase truncate flex items-center gap-1 sm:gap-1.5">
-                <span className="font-semibold text-amber-800 shrink-0">มทร.ล้านนา</span>
-                <span className="text-slate-300">•</span>
-                <span className="truncate">บ้านโฮ่ง</span>
-                <span className="hidden lg:inline text-slate-300">•</span>
-                <span className="hidden lg:inline text-emerald-700 font-semibold">Live Fleet Ready</span>
-              </div>
-            </div>
-          </div>
+            <img
+              src="/rmutl-logo.png"
+              alt="มหาวิทยาลัยราชมงคลล้านนา ลำปาง (RMUTL)"
+              className="h-8 sm:h-9 w-auto object-contain shrink-0"
+              referrerPolicy="no-referrer"
+            />
+          </button>
         </div>
 
-        {/* Desktop Central Navigation */}
-        <nav className="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`px-3 py-1.5 rounded-lg font-medium text-xs flex items-center gap-1.5 transition-all ${
-                  isActive
-                    ? 'bg-[#006948] text-white shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Read-only Status & Role Display (Non-clickable) */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 select-none">
-          {/* Quick Find Nearby Transformers Button */}
+        {/* Zone 2: Focused Action Controls */}
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
           <button
             type="button"
             onClick={openNearbyModal}
-            className="flex items-center gap-1 sm:gap-1.5 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-[#006948] px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all shadow-xs cursor-pointer"
-            title="กดเพื่อตรวจหาพิกัดตำแหน่งของฉัน & เด้งดูหม้อแปลงใกล้เคียง"
+            className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-slate-700 hover:text-[#006948] hover:bg-slate-100 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[40px] min-w-[40px]"
+            title="ค้นหาหม้อแปลงใกล้ตำแหน่งปัจจุบัน"
+            aria-label="ค้นหาหม้อแปลงใกล้ฉัน"
           >
-            <Compass className={`w-3.5 h-3.5 text-emerald-600 ${isLocating ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">หม้อแปลงใกล้ฉัน</span>
-            <span className="sm:hidden">ใกล้ฉัน</span>
+            <Compass className={`w-4 h-4 text-[#006948] shrink-0 ${isLocating ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">ใกล้ฉัน</span>
           </button>
 
-          {/* Live Cloud Sync indicator & button */}
+          <button
+            type="button"
+            onClick={() => openApprovalModal(undefined, 'pending')}
+            className={`inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[40px] min-w-[40px] ${
+              pendingQuickFieldLogsCount > 0
+                ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            title="ศูนย์ตรวจสอบและอนุมัติค่าด่วนหน้างาน"
+            aria-label="อนุมัติค่าด่วนหน้างาน"
+          >
+            <ShieldCheck className={`w-4 h-4 shrink-0 ${pendingQuickFieldLogsCount > 0 ? 'text-amber-700' : 'text-slate-500'}`} />
+            <span className="hidden md:inline">
+              อนุมัติ{pendingQuickFieldLogsCount > 0 ? ` (${pendingQuickFieldLogsCount})` : ''}
+            </span>
+            {pendingQuickFieldLogsCount > 0 && (
+              <span className="md:hidden font-mono text-xs font-bold tabular-nums">
+                {pendingQuickFieldLogsCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openApprovalModal(undefined, 'rejected')}
+            className={`inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[40px] min-w-[40px] ${
+              rejectedQuickFieldLogsCount > 0
+                ? 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            title="รายการคำสั่งที่ถูกส่งกลับมาแก้ไข"
+            aria-label="ส่งกลับแก้ไข"
+          >
+            <RotateCcw className={`w-4 h-4 shrink-0 ${rejectedQuickFieldLogsCount > 0 ? 'text-rose-700' : 'text-slate-500'}`} />
+            <span className="hidden md:inline">
+              ส่งกลับแก้ไข{rejectedQuickFieldLogsCount > 0 ? ` (${rejectedQuickFieldLogsCount})` : ''}
+            </span>
+            {rejectedQuickFieldLogsCount > 0 && (
+              <span className="md:hidden font-mono text-xs font-bold tabular-nums">
+                {rejectedQuickFieldLogsCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => triggerSync()}
-            className="flex items-center gap-1 sm:gap-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#006948] px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all shadow-xs"
-            title="คลิกเพื่อซิงก์ข้อมูลคลาวด์ Firebase และตรวจสอบข้อมูลระหว่างทุกอุปกรณ์"
+            className="hidden sm:flex p-2 rounded-lg text-slate-600 hover:text-[#006948] hover:bg-slate-100 transition-colors cursor-pointer min-h-[40px] min-w-[40px] items-center justify-center shrink-0"
+            title="รีเฟรชและซิงก์ข้อมูลล่าสุด"
+            aria-label="ซิงก์ข้อมูล"
           >
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#006948]"></span>
-            </span>
-            <Cloud className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
-            <span className="font-semibold hidden xs:inline">ซิงก์คลาวด์</span>
-            <span className="font-semibold xs:hidden">ซิงก์</span>
-            <RefreshCw className="w-3 h-3 text-emerald-600 hover:rotate-180 transition-transform shrink-0" />
+            <RefreshCw className="w-4 h-4" />
           </button>
 
-          {/* Role Indicator - Read-only, cannot be clicked */}
-          <div
-            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border text-[10px] sm:text-xs font-bold pointer-events-none cursor-default shadow-xs ${
-              userRole === 'superadmin'
-                ? 'bg-slate-900 border-slate-700 text-amber-400'
-                : userRole === 'admin'
-                ? 'bg-emerald-50 border-emerald-200 text-[#006948]'
-                : 'bg-slate-100 border-slate-200 text-slate-700'
-            }`}
-          >
-            {userRole === 'superadmin' ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>ซูเปอร์แอดมิน</span>
-              </>
-            ) : userRole === 'admin' ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-[#006948] shrink-0" />
-                <span className="hidden xs:inline">ผู้ดูแลระบบ</span>
-                <span className="xs:hidden">แอดมิน</span>
-              </>
-            ) : (
-              <>
-                <User className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span className="hidden xs:inline">โหมดสาธารณะ</span>
-                <span className="xs:hidden">ทั่วไป</span>
-              </>
-            )}
-          </div>
+          {userRole === 'guest' ? (
+            <button
+              type="button"
+              onClick={() => openLoginModal('admin')}
+              className="inline-flex items-center justify-center gap-1.5 bg-[#006948] hover:bg-[#005238] text-white px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[40px] shrink-0"
+            >
+              <Key className="w-3.5 h-3.5 shrink-0" />
+              <span>เข้าสู่ระบบ</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openLoginModal(userRole)}
+              className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[40px] shrink-0"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="hidden sm:inline">
+                {userRole === 'superadmin' ? 'ซูเปอร์แอดมิน' : 'ผู้ดูแลระบบ'}
+              </span>
+              <span className="sm:hidden">บัญชี</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

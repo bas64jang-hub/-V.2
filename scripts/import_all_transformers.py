@@ -54,14 +54,14 @@ def run_import():
         except:
             phase = 3
 
-        area_pea = r[5].strip() if len(r) > 5 and r[5].strip() else "กฟส.บ้านโฮ่ง"
+        area_pea = r[5].strip() if len(r) > 5 and r[5].strip() else "กฟภ.บ้านโฮ่ง"
         province = r[6].strip() if len(r) > 6 and r[6].strip() else "ลำพูน"
         feeder = r[36].strip() if len(r) > 36 and r[36].strip() else ""
         area_type = r[21].strip() if len(r) > 21 and r[21].strip() else ""
 
         area_parts = [f"{area_pea} จ.{province}"]
         if feeder:
-            area_parts.append(f"ฟีดเดอร์ {feeder}")
+            area_parts.append(f"{feeder}")
         if area_type:
             area_parts.append(area_type)
         area_desc = " (".join([area_parts[0], " - ".join(area_parts[1:])]) + ")" if len(area_parts) > 1 else area_parts[0]

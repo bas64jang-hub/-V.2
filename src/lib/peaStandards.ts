@@ -2,6 +2,7 @@
  * หลักเกณฑ์และวิธีปฏิบัติเกี่ยวกับหม้อแปลงระบบจำหน่ายของการไฟฟ้าส่วนภูมิภาค พ.ศ. 2568
  * PEA Distribution Transformer Standards and Evaluation Logic (2568 / 2025)
  */
+import { PeaMaintenanceReportItem, VoltageCurrentMeasurement } from '../types';
 
 // 1. ตารางพิกัดค่าความต้านทานของฉนวนเมื่อเทียบกับอุณหภูมิ (เมกะโอห์ม - MΩ)
 // อ้างอิง: ข้อ 2.1.2 หน้า 19
@@ -181,7 +182,7 @@ export const PEA_FUSE_RATINGS_TABLE: PeaHighVoltageFuseRow[] = [
 export interface DiagnosticItem {
   id: string;
   name: string;
-  category: 'insulation' | 'oil' | 'ground' | 'load' | 'physical' | 'ratio';
+  category: 'insulation' | 'oil' | 'ground' | 'load' | 'physical' | 'ratio' | 'visual';
   standardText: string;
   fieldValueText: string;
   status: 'pass' | 'warning' | 'fail';
@@ -191,12 +192,51 @@ export interface DiagnosticItem {
   recommendation: string;
 }
 
+/**
+ * คำแนะนำการปฏิบัติงานแบบแบ่งแยกตามหมวดหมู่ (Categorized Recommendations)
+ */
+export interface CategorizedRecommendation {
+  categoryId:
+    | 'safety_structure'
+    | 'insulation_winding'
+    | 'oil_dielectric'
+    | 'grounding_protection'
+    | 'load_voltage'
+    | 'administrative_sap';
+  categoryTitle: string;
+  categoryIcon: string;
+  severity: 'critical' | 'warning' | 'normal';
+  summary: string;
+  actionItems: string[];
+  responsibleRole: string;
+  timeframe: string;
+  sapReference?: string;
+  relatedFailedChecks: string[];
+}
+
 export interface OperationalDecision {
-  overallClassification: 'หม้อแปลงดี' | 'หม้อแปลงชำรุดเล็กน้อย' | 'หม้อแปลงชำรุดหนัก' | 'หม้อแปลงชำรุดหนักเห็นควรจำหน่าย';
+  finalVerdict: 'pass' | 'fail'; // ผ่าน / ไม่ผ่าน (จะผ่านก็ต่อเมื่อค่าที่ตรวจต้องได้ตามมาตรฐาน 100%)
+  failedItemsCount: number;
+  passedItemsCount: number;
+  strictRuleMessage: string;
+  overallClassification:
+    | 'หม้อแปลงดี'
+    | 'หม้อแปลงชำรุดเล็กน้อย'
+    | 'หม้อแปลงชำรุดหนัก'
+    | 'หม้อแปลงชำรุดหนักเห็นควรจำหน่าย';
   color: 'emerald' | 'amber' | 'rose' | 'red';
   confidenceScore: number;
   primaryCause: string;
   summaryExecutive: string;
+  failedChecks: {
+    id: string;
+    name: string;
+    category: string;
+    measured: string;
+    standard: string;
+    reason: string;
+  }[];
+  categorizedRecommendations: CategorizedRecommendation[];
   actionOptions: {
     title: string;
     stepNumber: number;
@@ -235,29 +275,123 @@ export function analyzeTransformerAgainstStandards(data: {
   visualChecksWarningCount?: number;
   tankDamaged?: boolean;
   ageYears?: number;
+  maintenanceItems?: PeaMaintenanceReportItem[];
+  voltageCurrentMeasurements?: VoltageCurrentMeasurement;
 }): OperationalDecision {
   const diagnostics: DiagnosticItem[] = [];
 
   const temp = data.tempC || 30;
   const hvKv = data.hvVoltageKv || 22;
 
-  // 0. Visual Checks
-  if ((data.visualChecksDefectCount || 0) > 0 || (data.visualChecksWarningCount || 0) > 0 || data.tankDamaged) {
-    const dCount = data.visualChecksDefectCount || 0;
-    const wCount = data.visualChecksWarningCount || 0;
-    const isTank = Boolean(data.tankDamaged);
-    diagnostics.push({
-      id: 'diag-visual',
-      name: 'การตรวจสภาพภายนอกและโครงสร้างกายภาพ (15 ข้อ)',
-      category: 'visual',
-      standardText: 'สมบูรณ์ครบ 15 ข้อ ปราศจากจุดชำรุด',
-      fieldValueText: isTank ? 'ตัวถังชำรุด/บวม' : dCount > 0 ? `พบจุดชำรุด ${dCount} ข้อ` : `เฝ้าระวัง ${wCount} ข้อ`,
-      status: isTank || dCount > 0 ? 'fail' : 'warning',
-      deviationText: isTank ? 'ตัวถังชำรุดร้ายแรง' : dCount > 0 ? `ชำรุด ${dCount} รายการ` : `เฝ้าระวัง ${wCount} รายการ`,
-      referenceClause: 'แบบฟอร์ม มป.11 ข้อ 1-15',
-      findingSummary: isTank ? 'ตัวถังหม้อแปลงมีความเสียหายทางกายภาพร้ายแรง' : dCount > 0 ? `พบจุดชำรุดภายนอก ${dCount} จุด` : `มีจุดที่ต้องเฝ้าระวัง ${wCount} จุด`,
-      recommendation: isTank ? 'ปลดสับเปลี่ยนหม้อแปลงทันที' : dCount > 0 ? 'เปิดใบสั่งงาน ZPM4 เปลี่ยนอะไหล่และปะเก็น' : 'เปลี่ยนซิลิก้าเจลและกวดขันขอบปะเก็นตามวาระ',
+  // 0. Evaluation of the 19 Official PEA Maintenance Items (แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ.)
+  if (data.maintenanceItems && data.maintenanceItems.length > 0) {
+    data.maintenanceItems.forEach((item) => {
+      const isDefect = item.inspectStatus === 'NO';
+      const isFixed = item.correctiveStatus === 'OK';
+      const hasUnresolvedSubDefect = item.subRows?.some(
+        (sub) => sub.inspectStatus === 'NO' && sub.correctiveStatus !== 'OK'
+      );
+      const hasResolvedSubDefect = item.subRows?.some(
+        (sub) => sub.inspectStatus === 'NO' && sub.correctiveStatus === 'OK'
+      );
+
+      if (isDefect && !isFixed) {
+        // Direct FAIL for this item
+        diagnostics.push({
+          id: `diag-item-19-${item.id}`,
+          name: `ข้อที่ ${item.id}: ${item.itemTitle}`,
+          category: 'visual',
+          standardText: item.standardSpec || 'สภาพปกติสมบูรณ์ตามเกณฑ์ กฟภ.',
+          fieldValueText: item.inspectedValue ? `${item.inspectedValue} (ไม่ผ่านเกณฑ์)` : 'ไม่ผ่านเกณฑ์ (NO)',
+          status: 'fail',
+          deviationText: 'ชำรุด/ไม่ผ่านเกณฑ์มาตรฐาน (ยังไม่ได้รับการแก้ไข)',
+          referenceClause: `แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ. (ข้อที่ ${item.id})`,
+          findingSummary: item.notes || `ผลการตรวจข้อที่ ${item.id} (${item.itemTitle}) ไม่ผ่านเกณฑ์มาตรฐาน กฟภ.`,
+          recommendation:
+            item.correctiveAction && item.correctiveAction !== '-'
+              ? `ดำเนินการแก้ไข: ${item.correctiveAction}`
+              : `ต้องดำเนินการแก้ไขปรับปรุงสภาพตามมาตรฐาน กฟภ. ให้เรียบร้อยก่อนจ่ายไฟ`,
+        });
+      } else if (hasUnresolvedSubDefect) {
+        const failedSubs = item.subRows?.filter((s) => s.inspectStatus === 'NO' && s.correctiveStatus !== 'OK') || [];
+        diagnostics.push({
+          id: `diag-item-19-${item.id}`,
+          name: `ข้อที่ ${item.id}: ${item.itemTitle}`,
+          category: 'visual',
+          standardText: item.standardSpec || 'สมบูรณ์ครบทุกจุดย่อย',
+          fieldValueText: `พบจุดไม่ผ่าน ${failedSubs.length} รายการย่อย (${failedSubs.map((s) => s.label).join(', ')})`,
+          status: 'fail',
+          deviationText: 'มีรายการย่อยไม่ผ่านเกณฑ์',
+          referenceClause: `แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ. (ข้อที่ ${item.id})`,
+          findingSummary: `พบรายการย่อยของข้อที่ ${item.id} ไม่ผ่านเกณฑ์: ${failedSubs.map((s) => `${s.label} (${s.inspectedValue || 'NO'})`).join(', ')}`,
+          recommendation: `ดำเนินการแก้ไขรายการย่อย: ${failedSubs.map((s) => s.correctiveAction || 'ซ่อมแซมเปลี่ยนอะไหล่ตามระเบียบ').join('; ')}`,
+        });
+      } else if ((isDefect && isFixed) || hasResolvedSubDefect) {
+        // Was defective but corrective action was already completed on site
+        diagnostics.push({
+          id: `diag-item-19-${item.id}`,
+          name: `ข้อที่ ${item.id}: ${item.itemTitle}`,
+          category: 'visual',
+          standardText: item.standardSpec || 'ปกติ',
+          fieldValueText: item.inspectedValue ? `${item.inspectedValue} (แก้ไขเสร็จแล้ว)` : 'แก้ไขเสร็จแล้ว (OK)',
+          status: 'warning',
+          deviationText: 'แก้ไขหน้างานแล้ว (เฝ้าระวัง)',
+          referenceClause: `แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ. (ข้อที่ ${item.id})`,
+          findingSummary: `ตรวจพบความบกพร่องข้อที่ ${item.id} แต่ทีมช่างได้ดำเนินการแก้ไขหน้างานเสร็จเรียบร้อย (${item.correctiveAction || 'แก้ไขแล้ว'})`,
+          recommendation: 'ติดตามเฝ้าระวังความเรียบร้อยในรอบตรวจสอบครั้งถัดไป',
+        });
+      } else if (item.inspectStatus === 'OK') {
+        // Pass item
+        diagnostics.push({
+          id: `diag-item-19-${item.id}`,
+          name: `ข้อที่ ${item.id}: ${item.itemTitle}`,
+          category: 'visual',
+          standardText: item.standardSpec || 'ปกติ',
+          fieldValueText: item.inspectedValue || 'ปกติ (OK)',
+          status: 'pass',
+          deviationText: 'ผ่านเกณฑ์ปกติ',
+          referenceClause: `แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ. (ข้อที่ ${item.id})`,
+          findingSummary: `สภาพการตรวจสอบข้อที่ ${item.id} ปกติสมบูรณ์ตามเกณฑ์มาตรฐาน กฟภ.`,
+          recommendation: 'บำรุงรักษาตามวาระปกติ',
+        });
+      }
     });
+  }
+
+  // 0.1 Physical Tank Damage Check
+  if (data.tankDamaged) {
+    diagnostics.push({
+      id: 'diag-tank-damaged',
+      name: 'สภาพตัวถังหม้อแปลง (Tank Physical Condition)',
+      category: 'physical',
+      standardText: 'ตัวถังสมบูรณ์ ไม่ปริแตก ไม่บวม ครีบไม่หัก รอยเชื่อมไม่รั่ว',
+      fieldValueText: 'พบความเสียหายร้ายแรงที่ตัวถัง (Tank Damaged)',
+      status: 'fail',
+      deviationText: 'ตัวถังชำรุดร้ายแรง',
+      referenceClause: 'ข้อ 3.6.1 หน้า 20 และหน้า 91',
+      findingSummary: 'ตัวถังหม้อแปลงมีความเสียหายทางกายภาพร้ายแรง เสี่ยงต่อการระเบิดหรือน้ำมันรั่วไหลหมดถัง',
+      recommendation: 'ปลดสับเปลี่ยนหม้อแปลงทันที และแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริง',
+    });
+  }
+
+  // 0.2 Visual Checks (if separate visual checks passed and not yet added)
+  if (!data.maintenanceItems || data.maintenanceItems.length === 0) {
+    if ((data.visualChecksDefectCount || 0) > 0 || (data.visualChecksWarningCount || 0) > 0) {
+      const dCount = data.visualChecksDefectCount || 0;
+      const wCount = data.visualChecksWarningCount || 0;
+      diagnostics.push({
+        id: 'diag-visual-summary',
+        name: 'การตรวจสภาพภายนอกและอุปกรณ์ประกอบ',
+        category: 'visual',
+        standardText: 'สมบูรณ์ ปราศจากจุดชำรุด',
+        fieldValueText: dCount > 0 ? `พบจุดชำรุด ${dCount} ข้อ` : `เฝ้าระวัง ${wCount} ข้อ`,
+        status: dCount > 0 ? 'fail' : 'warning',
+        deviationText: dCount > 0 ? `ชำรุด ${dCount} รายการ` : `เฝ้าระวัง ${wCount} รายการ`,
+        referenceClause: 'แบบฟอร์ม 19 ข้อมาตรฐาน กฟภ.',
+        findingSummary: dCount > 0 ? `พบจุดชำรุดภายนอก ${dCount} จุด` : `มีจุดที่ต้องเฝ้าระวัง ${wCount} จุด`,
+        recommendation: dCount > 0 ? 'เปิดใบสั่งงาน ZPM4 เปลี่ยนอะไหล่และปะเก็น' : 'เปลี่ยนซิลิก้าเจลและกวดขันขอบปะเก็นตามวาระ',
+      });
+    }
   }
 
   // 1. Insulation Resistance HV - G
@@ -492,34 +626,203 @@ export function analyzeTransformerAgainstStandards(data: {
     });
   }
 
-  // Determine overall classification according to PEA Form มป.11-ป.68 (หน้า 91)
-  const hasFail = diagnostics.some((d) => d.status === 'fail');
-  const hasWarn = diagnostics.some((d) => d.status === 'warning');
-  const defectCount = data.visualChecksDefectCount || 0;
+  // Extract failed, warning, and passed checks
+  const failedChecks = diagnostics
+    .filter((d) => d.status === 'fail')
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      category: d.category,
+      measured: d.fieldValueText,
+      standard: d.standardText,
+      reason: d.findingSummary || d.deviationText || 'ตรวจพบค่าไม่ได้ตามเกณฑ์มาตรฐาน กฟภ.',
+    }));
+
+  const warningChecks = diagnostics
+    .filter((d) => d.status === 'warning')
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      category: d.category,
+      measured: d.fieldValueText,
+      standard: d.standardText,
+      reason: d.findingSummary || d.deviationText || 'อยู่ในเกณฑ์เฝ้าระวัง',
+    }));
+
+  const passedChecks = diagnostics
+    .filter((d) => d.status === 'pass')
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      category: d.category,
+      measured: d.fieldValueText,
+      standard: d.standardText,
+      reason: 'ผ่านเกณฑ์มาตรฐาน กฟภ. สมบูรณ์',
+    }));
+
+  const failedItemsCount = failedChecks.length;
+  const passedItemsCount = passedChecks.length;
+
+  // =========================================================================
+  // กฎเหล็กความปลอดภัย กฟภ. (Single-Defect Fail Rule):
+  // "เมื่อค่าไม่ผ่านแค่ 1 การตรวจให้แสดงว่าไม่ผ่าน จะผ่านก็ต่อเมื่อค่าที่ตรวจต้องได้ตามมาตรฐาน"
+  // =========================================================================
+  const finalVerdict: 'pass' | 'fail' = failedItemsCount > 0 ? 'fail' : 'pass';
+
+  const strictRuleMessage =
+    finalVerdict === 'fail'
+      ? `ไม่ผ่านเกณฑ์การตรวจสอบ (FAIL): ตรวจพบจุดที่ไม่ได้ตามเกณฑ์มาตรฐาน กฟภ. จำนวน ${failedItemsCount} รายการ — ตามระเบียบ กฟภ. เมื่อค่าไม่ผ่านแม้เพียง 1 การตรวจ ระบบจะแสดงผล "ไม่ผ่าน" ทันที จะผ่านได้ก็ต่อเมื่อค่าที่ตรวจต้องได้ตามมาตรฐานครบทุกข้อ (100% Compliant)`
+      : `ผ่านเกณฑ์การตรวจสอบมาตรฐาน (PASS): ค่าที่ตรวจวัดและรายการบำรุงรักษาทั้ง 19 ข้อ ได้ตามมาตรฐาน กฟภ. ครบถ้วน 100% (ผ่านครบ ${passedItemsCount} รายการ) พร้อมจ่ายกระแสไฟฟ้าได้อย่างมั่นคงปลอดภัย`;
+
+  // Determine overall classification according to PEA Official 19-Item Form (มาตรฐาน กฟภ. 2568)
   const isTankBroken = data.tankDamaged || false;
   const isTooOld = (data.ageYears || 0) >= 30;
 
   let overallClassification: OperationalDecision['overallClassification'] = 'หม้อแปลงดี';
   let color: OperationalDecision['color'] = 'emerald';
-  let primaryCause = 'ผ่านเกณฑ์มาตรฐาน กฟภ. ทุกหัวข้อ';
-  let summaryExecutive = 'หม้อแปลงอยู่ในสภาพสมบูรณ์ พร้อมจ่ายไฟฟ้าในระบบจำหน่ายอย่างปลอดภัย';
+  let primaryCause = 'ผ่านเกณฑ์มาตรฐาน กฟภ. ทุกหัวข้อ 100%';
+  let summaryExecutive = 'หม้อแปลงอยู่ในสภาพสมบูรณ์ ผ่านเกณฑ์มาตรฐาน กฟภ. ครบถ้วน พร้อมจ่ายไฟฟ้าในระบบจำหน่ายอย่างปลอดภัย';
 
-  if (isTankBroken || (isTooOld && hasFail)) {
-    overallClassification = 'หม้อแปลงชำรุดหนักเห็นควรจำหน่าย';
-    color = 'red';
-    primaryCause = isTankBroken ? 'ตัวถังหม้อแปลงปริแตก บวม หรือครีบหักรุนแรง' : 'หม้อแปลงอายุการใช้งานเกิน 30 ปีและชำรุดไม่คุ้มซ่อม';
-    summaryExecutive = 'เข้าเงื่อนไขตามข้อ 3.6.1 หน้า 20 และหน้า 91 เห็นควรดำเนินการจำหน่ายพัสดุและตัดบัญชี';
-  } else if (hasFail && (defectCount > 3 || (valHvG > 0 && valHvG < 100))) {
-    overallClassification = 'หม้อแปลงชำรุดหนัก';
-    color = 'rose';
-    primaryCause = 'ค่าความต้านทานฉนวนต่ำกว่า 100 MΩ หรือมีความผิดปกติร้ายแรงในขดลวด/แกนเหล็ก';
-    summaryExecutive = 'ไม่สามารถจ่ายไฟได้ ต้องแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริงตามแบบ มป.2-ป.68 ภายใน 30 วัน';
-  } else if (hasWarn || hasFail || defectCount > 0) {
-    overallClassification = 'หม้อแปลงชำรุดเล็กน้อย';
-    color = 'amber';
-    primaryCause = 'พบจุดบกพร่องภายนอก อุปกรณ์ประกอบ หรือค่าน้ำมัน/ฉนวนที่ต้องปรับปรุงแก้ไข';
-    summaryExecutive = 'จ่ายไฟได้ หรือสามารถซ่อมบำรุงเปลี่ยนอุปกรณ์ได้โดยไม่ต้องเปิดฝาถัง ดำเนินการให้แล้วเสร็จภายใน 90 วัน';
+  if (finalVerdict === 'fail') {
+    if (isTankBroken || (isTooOld && failedItemsCount > 0)) {
+      overallClassification = 'หม้อแปลงชำรุดหนักเห็นควรจำหน่าย';
+      color = 'red';
+      primaryCause = isTankBroken
+        ? 'ตัวถังหม้อแปลงปริแตก บวม หรือครีบหักรุนแรง (ไม่ผ่านเกณฑ์วิกฤต)'
+        : `หม้อแปลงอายุการใช้งานเกิน 30 ปีและตรวจพบข้อไม่ผ่าน ${failedItemsCount} รายการ ไม่คุ้มค่าซ่อม`;
+      summaryExecutive =
+        'ไม่ผ่านเกณฑ์มาตรฐานอย่างร้ายแรง เข้าเงื่อนไขตามข้อ 3.6.1 หน้า 20 และหน้า 91 เห็นควรดำเนินการจำหน่ายพัสดุและตัดบัญชี';
+    } else if (failedItemsCount >= 2 || (valHvG > 0 && valHvG < 100) || (bdv > 0 && bdv < 25)) {
+      overallClassification = 'หม้อแปลงชำรุดหนัก';
+      color = 'rose';
+      primaryCause = `ตรวจพบจุดไม่ผ่านเกณฑ์มาตรฐาน กฟภ. ${failedItemsCount} รายการ (${failedChecks.map((f) => f.name).slice(0, 2).join(', ')})`;
+      summaryExecutive =
+        'ไม่ผ่านเกณฑ์มาตรฐาน ไม่สามารถจ่ายไฟได้ ต้องปลดสลับหม้อแปลงและแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริงตามแบบ มป.2-ป.68 ภายใน 30 วัน';
+    } else {
+      overallClassification = 'หม้อแปลงชำรุดเล็กน้อย';
+      color = 'amber';
+      primaryCause = `ไม่ผ่านเกณฑ์มาตรฐาน 1 รายการ: ${failedChecks[0]?.name || 'มีรายการทดสอบไม่ผ่าน'}`;
+      summaryExecutive =
+        'ไม่ผ่านเกณฑ์มาตรฐาน (ตรวจพบ 1 รายการไม่ผ่าน) ตามระเบียบ กฟภ. ต้องดำเนินการแก้ไขให้ได้ตามมาตรฐานและทดสอบซ้ำให้ผ่านก่อนจ่ายไฟถาวร';
+    }
+  } else {
+    // PASS 100%
+    if (warningChecks.length > 0) {
+      overallClassification = 'หม้อแปลงดี';
+      color = 'emerald';
+      primaryCause = `ผ่านเกณฑ์มาตรฐาน 100% (มีจุดเฝ้าระวัง ${warningChecks.length} รายการที่แก้ไขหน้างานแล้ว)`;
+      summaryExecutive =
+        'ผ่านการตรวจสอบตามมาตรฐาน กฟภ. ครบทุกข้อ 100% จุดบกพร่องได้รับการแก้ไขเรียบร้อย พร้อมจ่ายกระแสไฟฟ้าได้อย่างมั่นคง';
+    } else {
+      overallClassification = 'หม้อแปลงดี';
+      color = 'emerald';
+      primaryCause = 'ผ่านเกณฑ์มาตรฐาน กฟภ. ทุกหัวข้อครบถ้วน 100%';
+      summaryExecutive = 'หม้อแปลงอยู่ในสภาพสมบูรณ์ดีเยี่ยม ผ่านเกณฑ์มาตรฐาน กฟภ. ครบถ้วน พร้อมจ่ายไฟฟ้าในระบบจำหน่ายอย่างปลอดภัย';
+    }
   }
+
+  // =========================================================================
+  // คำแนะนำการปฏิบัติงานแบบแบ่งแยกตามหมวดหมู่ (Categorized Recommendations)
+  // 1. หมวดงานแก้ไขเร่งด่วน (Urgent & Corrective Actions)
+  // 2. หมวดงานบำรุงรักษาตามวาระ (Preventive Maintenance Schedule)
+  // 3. หมวดความปลอดภัยและเสถียรภาพระบบจำหน่าย (Safety & Electrical Reliability)
+  // 4. หมวดขั้นตอนระเบียบ กฟภ. และระบบงาน SAP (Administrative, Rules & SAP Workflow)
+  // =========================================================================
+  const categorizedRecommendations: CategorizedRecommendation[] = [];
+
+  // หมวดที่ 1: งานแก้ไขเร่งด่วน / มาตรการฉุกเฉิน
+  const urgentActions: string[] = [];
+  if (failedItemsCount > 0) {
+    failedChecks.forEach((fc) => {
+      urgentActions.push(`[${fc.name}]: ${fc.reason} → ${diagnostics.find((d) => d.id === fc.id)?.recommendation || 'ดำเนินการแก้ไขให้ได้ตามมาตรฐาน'}`);
+    });
+    if (isTankBroken) {
+      urgentActions.unshift('ตัดแยกระบบไฟฟ้าและปลดหม้อแปลงลงจากเสาทันทีเพื่อความปลอดภัยในชีวิตและทรัพย์สิน');
+    }
+  } else {
+    urgentActions.push('ไม่พบรายการชำรุดวิกฤต หม้อแปลงผ่านเกณฑ์มาตรฐาน กฟภ. ครบถ้วน');
+    urgentActions.push('สามารถสับคัตเอาต์จ่ายไฟฟ้าเข้าหม้อแปลงได้อย่างปลอดภัย');
+    urgentActions.push('ตรวจความเรียบร้อยของพื้นที่ทำงานหน้างานและเก็บเครื่องมือทดสอบ');
+  }
+
+  categorizedRecommendations.push({
+    categoryId: 'safety_structure',
+    categoryTitle: 'หมวดที่ 1: ข้อแนะนำเร่งด่วนและงานแก้ไขทันที (Urgent & Corrective Actions)',
+    categoryIcon: 'AlertOctagon',
+    severity: failedItemsCount > 0 ? 'critical' : 'normal',
+    summary:
+      failedItemsCount > 0
+        ? `ตรวจพบรายการที่ไม่ผ่านเกณฑ์มาตรฐาน กฟภ. จำนวน ${failedItemsCount} รายการ ต้องดำเนินการแก้ไขทันทีก่อนอนุมัติจ่ายไฟถาวร`
+        : 'ผลการตรวจสอบสมบูรณ์ครบ 100% ไม่มีความเสี่ยงเร่งด่วน พร้อมจ่ายไฟทันที',
+    actionItems: urgentActions,
+    responsibleRole: 'ผู้ควบคุมงาน / แผนกปฏิบัติการและบำรุงรักษา (ผปบ.)',
+    timeframe: failedItemsCount > 0 ? 'ดำเนินการแก้ไขทันที (ภายใน 24 ชม. – 7 วัน)' : 'ดำเนินการได้ทันที',
+    sapReference: failedItemsCount > 0 ? 'SAP-PM: ใบสั่งงาน ZPM4 (กิจกรรม ZD3) หรือ ZPM2 (เปลี่ยนหม้อแปลง)' : 'SAP-ADS: สถานะ ESTO-01 (พร้อมใช้งาน)',
+    relatedFailedChecks: failedChecks.map((f) => f.name),
+  });
+
+  // หมวดที่ 2: งานบำรุงรักษาเชิงป้องกันตามวาระ
+  categorizedRecommendations.push({
+    categoryId: 'insulation_winding',
+    categoryTitle: 'หมวดที่ 2: ข้อแนะนำงานบำรุงรักษาเชิงป้องกันตามวาระ (Preventive Maintenance Schedule)',
+    categoryIcon: 'Clock',
+    severity: 'normal',
+    summary: 'การดูแลบำรุงรักษาเชิงป้องกันตามคู่มือ กฟภ. พ.ศ. 2568 เพื่อยืดอายุการใช้งานของหม้อแปลงและฉนวน',
+    actionItems: [
+      'กำหนดรอบการตรวจเช็กและบำรุงรักษาเชิงป้องกัน (PM) ครั้งต่อไปในอีก 1 ปี',
+      'ตรวจสอบสภาพกระเปาะซิลิก้าเจลทุก 3 เดือน หากสารดูดความชื้นเปลี่ยนเป็นสีชมพูเกิน 2/3 ส่วน ให้เปลี่ยนสารใหม่หรือนำไปอบฟื้นฟูทันที',
+      'ตรวจวัดอุณหภูมิจุดต่อสายและขั้วบุชชิ่งแรงสูง-แรงต่ำด้วยกล้องถ่ายภาพความร้อน (Infrared Thermography) ในช่วง Peak Load ประจำปี',
+      'ตรวจเช็กคราบน้ำมันซึมตามขอบปะเก็นฝาถัง, หลอดแก้ววัดระดับน้ำมัน และวาล์วถ่ายน้ำมันอย่างสม่ำเสมอ',
+      'ทำความสะอาดคราบฝุ่น คราบเขม่า และมลภาวะบนผิวเนื้อกระเบื้องบุชชิ่งแรงสูงเพื่อป้องกันการเกิด Flashover ในฤดูฝน',
+    ],
+    responsibleRole: 'แผนกมิเตอร์และหม้อแปลง (ผมต.) / ช่างบำรุงรักษาประจำเขต',
+    timeframe: 'รอบ 3 เดือน / 6 เดือน / 1 ปี',
+    sapReference: 'SAP-PM: แผนงาน PM ประจำปี (Maintenance Plan 1 Year)',
+    relatedFailedChecks: failedChecks.filter((f) => f.category === 'insulation' || f.category === 'oil').map((f) => f.name),
+  });
+
+  // หมวดที่ 3: ความปลอดภัยและเสถียรภาพระบบจำหน่าย
+  categorizedRecommendations.push({
+    categoryId: 'grounding_protection',
+    categoryTitle: 'หมวดที่ 3: ข้อแนะนำความปลอดภัยทางวิศวกรรมและระบบจำหน่าย (Safety & Grid Reliability)',
+    categoryIcon: 'ShieldAlert',
+    severity: warningChecks.some((w) => w.category === 'ground' || w.category === 'load') || failedChecks.some((f) => f.category === 'ground' || f.category === 'load') ? 'warning' : 'normal',
+    summary: 'การรักษาความปลอดภัยของระบบต่อลงดิน การป้องกันฟ้าผ่า และการควบคุมสัดส่วนโหลดให้อยู่ในเกณฑ์มาตรฐาน',
+    actionItems: [
+      `ตรวจสอบความต่อเนื่องของระบบดิน เสิร์จอาร์เรสเตอร์ (มาตรฐาน ≤ 5.0 Ω) และสายนิวทรัล (มาตรฐาน ≤ 2.0 Ω) เพื่อป้องกันอันตรายจากเสิร์จฟ้าผ่าและแรงดันลอย (Neutral Floating)`,
+      `ควบคุมสัดส่วนการจ่ายโหลดให้อยู่ในช่วง 30% – 80% ของพิกัด (${(data.ratedKva * 0.3).toFixed(0)} – ${(data.ratedKva * 0.8).toFixed(0)} kVA) ตามข้อ 4.5.7 หน้า 35`,
+      `ควบคุมความไม่สมดุลของกระแสแต่ละเฟส (% Current Unbalance) ไม่ให้เกิน 20.0% เพื่อป้องกันขดลวดร้อนเกินพิกัดและความสูญเสียในสายนิวทรัล`,
+      'ตรวจสอบระยะห่างปลอดภัย (Safety Clearances) ระหว่างสายไฟฟ้าแรงสูงกับกิ่งไม้และโครงสร้างอาคารตามข้อกำหนด กฟภ.',
+      'ตรวจเช็กความแข็งแรงของคานเหล็กยึดหม้อแปลง และความแน่นหนาของน็อตยึดกับเสาไฟฟ้าเพื่อป้องกันการเลื่อนหลุดหรือเอียง',
+    ],
+    responsibleRole: 'แผนกปฏิบัติการและบำรุงรักษา (ผปบ.) / กองวิศวกรรมและวางแผน (กวว.)',
+    timeframe: 'ติดตามต่อเนื่องสม่ำเสมอ',
+    sapReference: 'SAP-PM: ใบสั่งงานวัดโหลดและสับเปลี่ยนมิเตอร์ / แบบมาตรฐาน กฟภ. SA1-015/56007',
+    relatedFailedChecks: failedChecks.filter((f) => f.category === 'ground' || f.category === 'load').map((f) => f.name),
+  });
+
+  // หมวดที่ 4: ขั้นตอนระเบียบ กฟภ. และระบบงาน SAP
+  categorizedRecommendations.push({
+    categoryId: 'administrative_sap',
+    categoryTitle: 'หมวดที่ 4: ข้อแนะนำขั้นตอนระบบงาน SAP-PM และระเบียบ กฟภ. (Administrative & SAP Workflow)',
+    categoryIcon: 'FileCheck',
+    severity: failedItemsCount > 0 ? 'critical' : 'normal',
+    summary: 'ขั้นตอนการจัดทำเอกสาร การเปิดใบสั่งงาน SAP และการดำเนินการตามระเบียบ กฟภ. พ.ศ. 2568',
+    actionItems: [
+      'บันทึกข้อมูลและแนบแบบฟอร์มผลการตรวจสอบ 19 ข้อมาตรฐาน กฟภ. เข้าสู่ระบบ DTMS และ SAP-PM',
+      failedItemsCount > 0
+        ? 'เปิดใบสั่งงานในระบบ SAP-PM: ประเภทใบสั่งงาน ZPM4 สำหรับงานซ่อมบำรุงเปลี่ยนชิ้นส่วน หรือ ZPM2 สำหรับการปลดสับเปลี่ยนหม้อแปลง'
+        : 'อัปเดตสถานะหม้อแปลงในระบบเป็น ESTO-01 (พร้อมใช้งาน) หรือ REPD (ผ่านการซ่อมบำรุงสมบูรณ์)',
+      failedItemsCount > 0 && (isTankBroken || (data.ageYears && data.ageYears >= 30))
+        ? 'จัดทำรายงานสรุปเสนอหัวหน้าหน่วยงานเพื่อแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริงตามแบบ มป.2-ป.68 ภายใน 30 วัน'
+        : 'จัดทำสำเนาแบบฟอร์มตรวจสอบและบำรุงรักษาที่ลงนามครบถ้วนส่งมอบให้ผู้ควบคุมงานและผู้รับมอบงาน/ลูกค้า',
+      'จัดเก็บข้อมูล Nameplate ปริมาณน้ำมัน (ลิตร) และประวัติผลการทดสอบเข้าแฟ้มประวัติหม้อแปลงจำหน่าย',
+    ],
+    responsibleRole: 'ผู้ควบคุมงาน / แผนกธุรการและสารสนเทศงานบำรุงรักษา',
+    timeframe: failedItemsCount > 0 ? 'รายงานภายใน 30 วัน' : 'บันทึกข้อมูลภายใน 24 ชม.',
+    sapReference: 'SAP-PM / SAP-ADS / DTMS / ระเบียบ กฟภ. พ.ศ. 2568 ข้อ 3.5 – 3.6',
+    relatedFailedChecks: failedChecks.map((f) => f.name),
+  });
 
   // Generate actionable options
   const actionOptions: OperationalDecision['actionOptions'] = [];
@@ -531,7 +834,7 @@ export function analyzeTransformerAgainstStandards(data: {
       recommended: true,
       procedure: [
         'ดำเนินการสับสวิตช์จ่ายไฟเข้าหม้อแปลงได้ทันที',
-        'บันทึกผลการตรวจสอบ มป.11-ป.68 ลงในระบบ SAP-ADS / DTMS',
+        'บันทึกผลการตรวจสอบ 19 ข้อมาตรฐาน กฟภ. ลงในระบบ SAP-ADS / DTMS',
         'กำหนดรอบการตรวจสอบบำรุงรักษาเชิงป้องกัน (PM) ครั้งต่อไปในอีก 1 ปี',
       ],
       sapCodeOrRef: 'SAP-ADS: สถานะ ESTO-01 (พร้อมใช้งาน)',
@@ -547,7 +850,7 @@ export function analyzeTransformerAgainstStandards(data: {
         'เปิดใบสั่งงานในระบบ SAP-PM ประเภทใบสั่งงาน ZPM4 กิจกรรม ZD3 "บำรุงฯ หม้อแปลงจำหน่าย-คงคลัง"',
         'เบิกอะไหล่เปลี่ยน เช่น สารดูดความชื้นซิลิก้าเจล, ปะเก็นบุชชิ่ง, ถ่ายกรองน้ำมันหม้อแปลง',
         'ดำเนินการซ่อมแซมให้แล้วเสร็จภายใน 90 วัน นับถัดจากวันที่ตรวจพบ (ตามข้อ 3.5.3(1) หน้า 18)',
-        'หลังซ่อมเสร็จ ทดสอบซ้ำตามแบบฟอร์ม มป.11-ป.68 แล้วปรับสถานะเป็น REPD (ผ่านการซ่อมใช้งาน)',
+        'หลังซ่อมเสร็จ ทดสอบซ้ำตามแบบฟอร์มตรวจสอบและบำรุงรักษา 19 ข้อ แล้วปรับสถานะเป็น REPD (ผ่านการซ่อมใช้งาน)',
       ],
       sapCodeOrRef: 'T-Code: MIGO MvT 322 / SAP-ADS: WTRB (ซ่อมเล็กน้อย)',
       responsibleRole: 'แผนกมิเตอร์และหม้อแปลง (ผมต.) / โรงซ่อม',
@@ -616,11 +919,17 @@ export function analyzeTransformerAgainstStandards(data: {
   }
 
   return {
+    finalVerdict,
+    failedItemsCount,
+    passedItemsCount,
+    strictRuleMessage,
     overallClassification,
     color,
     confidenceScore: 98,
     primaryCause,
     summaryExecutive,
+    failedChecks,
+    categorizedRecommendations,
     actionOptions,
     diagnostics,
   };

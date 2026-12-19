@@ -82,6 +82,7 @@ export const AdminView: React.FC = () => {
     revokeAccess,
     submitRequest,
     showToast,
+    openLoginModal,
   } = useTransformers();
 
   // Auth portal state: 'login' as default so users see the username window directly
@@ -154,10 +155,11 @@ export const AdminView: React.FC = () => {
   const [formFuse, setFormFuse] = useState<string>('25T Type K');
   const [formMccb, setFormMccb] = useState<string>('800A 3P 36kA ICS');
   const [formStatus, setFormStatus] = useState<OperationalStatus>('normal');
-  const [formLat, setFormLat] = useState<string>('14.9738');
-  const [formLng, setFormLng] = useState<string>('102.0837');
-  const [formPoleId, setFormPoleId] = useState<string>('PEA-KORAT-A109');
+  const [formLat, setFormLat] = useState<string>('18.3018');
+  const [formLng, setFormLng] = useState<string>('98.8238');
+  const [formPoleId, setFormPoleId] = useState<string>('PEA-BH-A109');
   const [formMountType, setFormMountType] = useState<string>('นั่งร้านเสาคู่ H-Beam 12 ม.');
+  const [formCustomerCount, setFormCustomerCount] = useState<string>('');
   const [pinPos, setPinPos] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
   const [adminMapMode, setAdminMapMode] = useState<'google' | 'grid'>('google');
 
@@ -184,6 +186,7 @@ export const AdminView: React.FC = () => {
       setFormLng(target.lng);
       setFormPoleId(target.poleId);
       setFormMountType(target.mountType);
+      setFormCustomerCount(target.customerCount !== undefined ? String(target.customerCount) : '');
     }
   }, [editingId, transformers]);
 
@@ -303,6 +306,10 @@ export const AdminView: React.FC = () => {
   };
 
   const handleSaveRecord = () => {
+    const parsedCustomers =
+      formCustomerCount.trim() !== '' && !Number.isNaN(Number(formCustomerCount))
+        ? Math.max(0, Math.round(Number(formCustomerCount)))
+        : undefined;
     saveTransformer({
       id: formId,
       name: formName,
@@ -318,6 +325,7 @@ export const AdminView: React.FC = () => {
       lng: formLng,
       poleId: formPoleId,
       mountType: formMountType,
+      customerCount: parsedCustomers,
     });
   };
 
@@ -327,7 +335,7 @@ export const AdminView: React.FC = () => {
     setEditingId(nextId);
     setFormId(nextId);
     setFormName(`สถานีจ่ายไฟชุมชนใหม่ โซน ${String.fromCharCode(65 + (transformers.length % 26))}`);
-    setFormArea('กฟส.บ้านโฮ่ง จ.ลำพูน (ขยายเขตบริการ กฟภ.)');
+    setFormArea('กฟภ.บ้านโฮ่ง จ.ลำพูน (ขยายเขตบริการ กฟภ.)');
     setFormKva(500);
     setFormLoadKva(250);
     setFormVoltage('22 kV / 400-230 V');
@@ -335,10 +343,11 @@ export const AdminView: React.FC = () => {
     setFormFuse('25T Type K');
     setFormMccb('800A 3P 36kA ICS');
     setFormStatus('normal');
-    setFormLat('14.9780');
-    setFormLng('102.0950');
-    setFormPoleId(`PEA-KORAT-NEW${nextNum}`);
+    setFormLat('18.3050');
+    setFormLng('98.8250');
+    setFormPoleId(`PEA-BH-NEW${nextNum}`);
     setFormMountType('นั่งร้านเสาคู่ H-Beam 12 ม.');
+    setFormCustomerCount('');
     showToast(`เข้าสู่โหมดเพิ่มหม้อแปลงลูกใหม่ (${nextId}) กรุณากรอกสเปกและกดบันทึก`, 'FORM_READY', 'info');
   };
 
@@ -351,8 +360,8 @@ export const AdminView: React.FC = () => {
 
     setPinPos({ x: pctX, y: pctY });
 
-    const newLat = (14.9500 + ((rect.height - y) / rect.height) * 0.05).toFixed(4);
-    const newLng = (102.0700 + (x / rect.width) * 0.05).toFixed(4);
+    const newLat = (18.2800 + ((rect.height - y) / rect.height) * 0.05).toFixed(4);
+    const newLng = (98.8000 + (x / rect.width) * 0.05).toFixed(4);
 
     setFormLat(newLat);
     setFormLng(newLng);
@@ -440,7 +449,7 @@ export const AdminView: React.FC = () => {
           newParsed.push({
             id: peaNo,
             name: rawName,
-            area: `กฟส.บ้านโฮ่ง จ.ลำพูน (${row[36]?.trim() ? 'ฟีดเดอร์ ' + row[36].trim() : 'ระบบจำหน่าย'})`,
+            area: `กฟภ.บ้านโฮ่ง จ.ลำพูน (${row[36]?.trim() ? '' + row[36].trim() : 'ระบบจำหน่าย'})`,
             kva,
             loadKva,
             loadKw,
@@ -503,7 +512,7 @@ export const AdminView: React.FC = () => {
         <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-0.5">
-              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] flex items-center gap-1 shrink-0">
+              <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] flex items-center gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#006948] animate-pulse"></span>
                 <span>PEA AUTHORIZED ACCESS</span>
               </span>
@@ -519,7 +528,7 @@ export const AdminView: React.FC = () => {
           <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200 flex items-center gap-2.5 sm:gap-3 shrink-0 self-start sm:self-auto">
             <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-[#006948]" />
             <div className="text-xs">
-              <span className="text-slate-400 block font-semibold text-[9px] sm:text-[10px] uppercase">SECURITY LEVEL</span>
+              <span className="text-slate-400 block font-semibold text-xs sm:text-xs uppercase">SECURITY LEVEL</span>
               <span className="font-bold text-slate-800 text-xs sm:text-sm">PEA Enforced</span>
             </div>
           </div>
@@ -534,7 +543,7 @@ export const AdminView: React.FC = () => {
                 <span className="font-bold text-sm text-emerald-900">
                   ✅ บันทึกคำขอสิทธิ์เข้าถึงสำเร็จแล้ว!
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 font-bold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 font-bold">
                   PENDING CLEARANCE
                 </span>
               </div>
@@ -574,7 +583,7 @@ export const AdminView: React.FC = () => {
             <div className="flex-1 text-xs text-amber-950 space-y-1.5">
               <div className="font-bold text-sm text-amber-900 flex items-center justify-between">
                 <span>ชื่อผู้ใช้งาน {unapprovedWarn.empid} อยู่ระหว่างรอการอนุมัติสิทธิ์</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold">
                   WAITING APPROVAL
                 </span>
               </div>
@@ -648,9 +657,20 @@ export const AdminView: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold">
-                  PEA SECURE AUTH
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openLoginModal('admin')}
+                    className="px-3 py-1.5 rounded-xl bg-[#006948] hover:bg-[#00573c] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95"
+                    title="คลิกเพื่อเปิดหน้าต่างเข้าสู่ระบบผู้ดูแลระบบ"
+                  >
+                    <Key className="w-3.5 h-3.5 text-amber-300" />
+                    <span>เปิดหน้าต่างเข้าสู่ระบบ</span>
+                  </button>
+                  <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold hidden sm:inline">
+                    PEA SECURE AUTH
+                  </span>
+                </div>
               </div>
 
               <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4 text-xs">
@@ -714,7 +734,7 @@ export const AdminView: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">
+                <span className="text-xs font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">
                   ACCESS REQUEST
                 </span>
               </div>
@@ -747,7 +767,7 @@ export const AdminView: React.FC = () => {
                       placeholder="Username"
                       className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-sm focus:outline-none focus:ring-2 focus:ring-[#006948]/30 focus:border-[#006948] focus:bg-white"
                     />
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       ชื่อผู้ใช้นี้จะใช้สำหรับเข้าสู่ระบบหลังจากได้รับการอนุมัติสิทธิ์
                     </p>
                   </div>
@@ -852,7 +872,7 @@ export const AdminView: React.FC = () => {
       {/* Top Breadcrumb & Action Bar */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-semibold text-slate-500 mb-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-xs font-semibold text-slate-500 mb-1">
             <span>หน้าหลัก</span>
             <span>/</span>
             <span>ระบบจัดการข้อมูล (แอดมิน)</span>
@@ -861,7 +881,7 @@ export const AdminView: React.FC = () => {
           </div>
           <h1 className="text-base sm:text-2xl font-bold text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
             <span>ระบบจัดการข้อมูลและควบคุมหม้อแปลงไฟฟ้า (Admin Console)</span>
-            <span className="text-[10px] sm:text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] shrink-0">
+            <span className="text-xs sm:text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] shrink-0">
               READ / WRITE ACCESS
             </span>
           </h1>
@@ -974,7 +994,7 @@ export const AdminView: React.FC = () => {
               <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
               <span>จัดการสิทธิ์ &amp; รหัสผ่านแอดมิน (Super Admin Vault)</span>
               {accounts.filter((a) => a.status === 'pending').length > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white animate-pulse">
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-xs font-mono font-bold bg-amber-500 text-white animate-pulse">
                   {accounts.filter((a) => a.status === 'pending').length}
                 </span>
               )}
@@ -1002,7 +1022,7 @@ export const AdminView: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] font-bold self-start sm:self-auto">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-[#006948] font-bold self-start sm:self-auto">
                 SUPER ADMIN PRIVILEGE
               </span>
             </div>
@@ -1077,7 +1097,7 @@ export const AdminView: React.FC = () => {
                     <h3 className="text-base sm:text-lg font-bold text-slate-900">
                       สมุดข้อมูลชื่อผู้ใช้และรหัสผ่านผู้ดูแลระบบทั้งหมด (Super Admin Vault)
                     </h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-200">
+                    <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-200">
                       SUPER ADMIN ONLY
                     </span>
                   </div>
@@ -1143,16 +1163,16 @@ export const AdminView: React.FC = () => {
                         acc.position?.toLowerCase().includes(q)
                       );
                     })
-                    .map((acc) => {
+                    .map((acc, idx) => {
                       const isPwdRevealed = showAllPasswords || revealedPasswords[acc.id];
                       const isGoogle = acc.provider === 'google' || acc.email?.includes('@gmail.com');
                       return (
-                        <tr key={`vault-${acc.id}`} className="hover:bg-slate-50/80 transition-colors">
+                        <tr key={`vault-${acc.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-2.5 px-3.5">
                             <div className="font-bold text-slate-900 flex items-center gap-1.5">
                               <span>{acc.name}</span>
                               {acc.empid?.toLowerCase() === 'super9955' && (
-                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
                                   SUPER ADMIN
                                 </span>
                               )}
@@ -1219,7 +1239,7 @@ export const AdminView: React.FC = () => {
                           {/* Email & Dept */}
                           <td className="py-2.5 px-3.5">
                             <div className="text-slate-800 font-mono text-[11px]">{acc.email || '-'}</div>
-                            <div className="text-[10px] text-slate-500">{acc.dept || 'กฟภ.'}</div>
+                            <div className="text-xs text-slate-500">{acc.dept || 'กฟภ.'}</div>
                           </td>
 
                           {/* Role */}
@@ -1230,7 +1250,7 @@ export const AdminView: React.FC = () => {
                           {/* Status */}
                           <td className="py-2.5 px-3.5">
                             <span
-                              className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                              className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full ${
                                 acc.status === 'approved'
                                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                                   : acc.status === 'rejected'
@@ -1344,14 +1364,14 @@ export const AdminView: React.FC = () => {
                   if (approvalFilter === 'pea') return acc.provider !== 'google' && !acc.email?.includes('@gmail.com');
                   return true;
                 })
-                .map((acc) => {
+                .map((acc, idx) => {
                   const isAppr = acc.status === 'approved';
                   const isRej = acc.status === 'rejected';
                   const isGoogle = acc.provider === 'google' || acc.email?.includes('@gmail.com');
 
                   return (
                     <div
-                      key={acc.id}
+                      key={`acc-card-${acc.id}-${idx}`}
                       className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all ${
                         isAppr
                           ? 'bg-emerald-50/30 border-emerald-200'
@@ -1369,7 +1389,7 @@ export const AdminView: React.FC = () => {
                             <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
                               <span>{acc.name}</span>
                               {isGoogle && (
-                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200">
+                                <span className="text-xs font-mono font-bold px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200">
                                   GMAIL SSO
                                 </span>
                               )}
@@ -1385,7 +1405,7 @@ export const AdminView: React.FC = () => {
                         </div>
 
                         <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             isAppr
                               ? 'bg-emerald-100 text-[#006948]'
                               : isRej
@@ -1412,7 +1432,7 @@ export const AdminView: React.FC = () => {
 
                       {/* Super Admin Credential Box: View Username & Password */}
                       <div className="p-3 bg-slate-50 text-slate-800 rounded-xl border border-slate-200 text-xs flex flex-col gap-2 shadow-xs">
-                        <div className="flex items-center justify-between text-[10px] text-amber-800 font-mono font-bold uppercase tracking-wider pb-1 border-b border-slate-200">
+                        <div className="flex items-center justify-between text-xs text-amber-800 font-mono font-bold uppercase tracking-wider pb-1 border-b border-slate-200">
                           <div className="flex items-center gap-1.5">
                             <Key className="w-3.5 h-3.5 text-amber-600" />
                             <span>ข้อมูลล็อกอินของแอดมิน (Super Admin Visible)</span>
@@ -1424,7 +1444,7 @@ export const AdminView: React.FC = () => {
                           {/* Username */}
                           <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
                             <div className="flex flex-col">
-                              <span className="text-[10px] text-slate-500 font-sans">ชื่อผู้ใช้ (Username):</span>
+                              <span className="text-xs text-slate-500 font-sans">ชื่อผู้ใช้ (Username):</span>
                               <span className="font-mono font-bold text-[#006948] text-xs select-all">{acc.empid}</span>
                             </div>
                             <button
@@ -1444,7 +1464,7 @@ export const AdminView: React.FC = () => {
                           {/* Password */}
                           <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
                             <div className="flex flex-col">
-                              <span className="text-[10px] text-slate-500 font-sans">รหัสผ่าน (Password):</span>
+                              <span className="text-xs text-slate-500 font-sans">รหัสผ่าน (Password):</span>
                               <span className="font-mono font-bold text-amber-900 text-xs select-all">
                                 {showAllPasswords || revealedPasswords[acc.id]
                                   ? (acc.pass || (isGoogle ? '(Google SSO)' : '123456'))
@@ -1544,7 +1564,7 @@ export const AdminView: React.FC = () => {
               <div>
                 <div className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-2">
                   <span>🔗 ระบบซิงก์ข้อมูลแบบเรียลไทม์ (Live Sync Bridge Active: LocalStorage &amp; BroadcastChannel)</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#006948] text-white font-bold">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-[#006948] text-white font-bold">
                     SYNC BROADCAST: LIVE
                   </span>
                 </div>
@@ -1568,7 +1588,7 @@ export const AdminView: React.FC = () => {
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">
                   แก้ไขข้อมูลหม้อแปลง: {formId} ({formName || 'หม้อแปลงไฟฟ้า'})
                 </h2>
-                <span className="text-[10px] font-mono font-bold bg-[#006948] text-white px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-bold bg-[#006948] text-white px-2 py-0.5 rounded">
                   LIVE RECORD
                 </span>
               </div>
@@ -1790,8 +1810,8 @@ export const AdminView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  const lat = (14.9730 + Math.random() * 0.005).toFixed(4);
-                  const lng = (102.0830 + Math.random() * 0.005).toFixed(4);
+                  const lat = (18.3000 + Math.random() * 0.005).toFixed(4);
+                  const lng = (98.8200 + Math.random() * 0.005).toFixed(4);
                   setFormLat(lat);
                   setFormLng(lng);
                   showToast(`ดึงพิกัด GPS สำเร็จ: ${lat}, ${lng}`, 'GPS_OK', 'info');
@@ -1804,7 +1824,7 @@ export const AdminView: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 uppercase text-[10px]">ละติจูด (Lat)</label>
+                <label className="font-bold text-slate-700 uppercase text-xs">ละติจูด (Lat)</label>
                 <input
                   type="text"
                   value={formLat}
@@ -1814,7 +1834,7 @@ export const AdminView: React.FC = () => {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 uppercase text-[10px]">ลองจิจูด (Lng)</label>
+                <label className="font-bold text-slate-700 uppercase text-xs">ลองจิจูด (Lng)</label>
                 <input
                   type="text"
                   value={formLng}
@@ -1824,7 +1844,7 @@ export const AdminView: React.FC = () => {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 uppercase text-[10px]">รหัสเสา กฟภ.</label>
+                <label className="font-bold text-slate-700 uppercase text-xs">รหัสเสา กฟภ.</label>
                 <input
                   type="text"
                   value={formPoleId}
@@ -1834,12 +1854,26 @@ export const AdminView: React.FC = () => {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 uppercase text-[10px]">รูปแบบฐานติดตั้ง</label>
+                <label className="font-bold text-slate-700 uppercase text-xs">รูปแบบฐานติดตั้ง</label>
                 <input
                   type="text"
                   value={formMountType}
                   onChange={(e) => setFormMountType(e.target.value)}
                   className="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-lg"
+                />
+              </div>
+
+              <div className="space-y-1 col-span-2">
+                <label className="font-bold text-slate-700 text-xs">
+                  จำนวนผู้ใช้ไฟฟ้า (ราย) <span className="font-normal text-slate-400">(เว้นว่างได้หากยังไม่ระบุ)</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="กรอกจำนวนผู้ใช้ไฟฟ้า (ราย)"
+                  value={formCustomerCount}
+                  onChange={(e) => setFormCustomerCount(e.target.value)}
+                  className="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-lg font-mono font-bold"
                 />
               </div>
             </div>
@@ -1855,7 +1889,7 @@ export const AdminView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAdminMapMode('google')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
                       adminMapMode === 'google'
                         ? 'bg-[#006948] text-white shadow-xs'
                         : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
@@ -1866,7 +1900,7 @@ export const AdminView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAdminMapMode('grid')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
                       adminMapMode === 'grid'
                         ? 'bg-[#006948] text-white shadow-xs'
                         : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
@@ -1881,11 +1915,11 @@ export const AdminView: React.FC = () => {
                 <div className="relative w-full h-44 rounded-xl overflow-hidden bg-slate-100 border border-slate-300 flex flex-col">
                   <iframe
                     title="Live Google Maps Preview"
-                    src={`https://maps.google.com/maps?q=${encodeURIComponent(formLat || '14.9738')},${encodeURIComponent(formLng || '102.0837')}&hl=th&z=16&output=embed`}
+                    src={`https://maps.google.com/maps?q=${encodeURIComponent(formLat || '18.3018')},${encodeURIComponent(formLng || '98.8238')}&hl=th&z=16&output=embed`}
                     className="w-full h-full border-0"
                     loading="lazy"
                   />
-                  <div className="absolute top-2 left-2 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded text-[10px] font-mono font-bold text-slate-800 border border-slate-200 shadow-xs flex items-center gap-1 pointer-events-none">
+                  <div className="absolute top-2 left-2 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded text-xs font-mono font-bold text-slate-800 border border-slate-200 shadow-xs flex items-center gap-1 pointer-events-none">
                     <MapPin className="w-3 h-3 text-red-600 fill-current" />
                     <span>{formId || 'หม้อแปลง'} • {formLat}, {formLng}</span>
                   </div>
@@ -1906,7 +1940,7 @@ export const AdminView: React.FC = () => {
                   </svg>
 
                   {/* Substation Landmark */}
-                  <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded text-[10px] text-slate-700 border border-slate-200 shadow-xs">
+                  <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded text-xs text-slate-700 border border-slate-200 shadow-xs">
                     สถานีไฟฟ้าบ้านโฮ่ง จ.ลำพูน (22kV)
                   </div>
 
@@ -1915,7 +1949,7 @@ export const AdminView: React.FC = () => {
                     className="absolute z-10 flex flex-col items-center pointer-events-none transition-all duration-200"
                     style={{ left: `${pinPos.x}%`, top: `${pinPos.y}%`, transform: 'translate(-50%, -100%)' }}
                   >
-                    <div className="bg-[#006948] text-white px-1.5 py-0.5 rounded font-mono text-[9px] font-bold shadow">
+                    <div className="bg-[#006948] text-white px-1.5 py-0.5 rounded font-mono text-xs font-bold shadow">
                       {formId}
                     </div>
                     <MapPin className="w-8 h-8 text-[#006948] fill-current drop-shadow-md" />
@@ -1947,7 +1981,7 @@ export const AdminView: React.FC = () => {
               type="text"
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
-              placeholder="ค้นหารหัส, พื้นที่, เสา กฟภ..."
+              placeholder="ค้นหารหัส, พื้นที่, เสา กฟภ."
               className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs"
             />
             <select
@@ -1971,6 +2005,7 @@ export const AdminView: React.FC = () => {
                 <th className="py-2.5 px-3">รหัส (ID)</th>
                 <th className="py-2.5 px-3">ชื่อ / โซนติดตั้ง</th>
                 <th className="py-2.5 px-3">ขนาดพิกัด</th>
+                <th className="py-2.5 px-3 text-right">ผู้ใช้ไฟ (ราย)</th>
                 <th className="py-2.5 px-3">โหลดปัจจุบัน (% Load)</th>
                 <th className="py-2.5 px-3">แรงดัน</th>
                 <th className="py-2.5 px-3">พิกัด GIS / เสา กฟภ.</th>
@@ -1979,11 +2014,11 @@ export const AdminView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredTableRows.map((item) => {
+              {filteredTableRows.map((item, idx) => {
                 const isSelected = item.id === editingId;
                 return (
                   <tr
-                    key={item.id}
+                    key={`tr-row-${item.id}-${idx}`}
                     onClick={() => setEditingId(item.id)}
                     className={`cursor-pointer transition-colors ${
                       isSelected ? 'bg-emerald-50/80 font-semibold ring-1 ring-[#006948]' : 'hover:bg-slate-50'
@@ -1992,14 +2027,21 @@ export const AdminView: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono font-bold text-[#006948]">{item.id}</td>
                     <td className="py-2.5 px-3">
                       <div className="font-bold text-slate-900">{item.name}</div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-[200px]">{item.area}</div>
+                      <div className="text-xs text-slate-500 truncate max-w-[200px]">{item.area}</div>
                     </td>
                     <td className="py-2.5 px-3 font-mono">{item.kva.toLocaleString()} kVA</td>
+                    <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                      {item.customerCount !== undefined ? (
+                        <span className="font-bold text-slate-800">{item.customerCount.toLocaleString()} ราย</span>
+                      ) : (
+                        <span className="text-slate-400">ยังไม่ระบุ</span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-1.5 font-mono">
                         <span className="font-bold">{item.percent}%</span>
                         <span
-                          className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${
+                          className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                             item.percent > 90
                               ? 'bg-red-100 text-red-700'
                               : item.percent > 80
@@ -2022,7 +2064,7 @@ export const AdminView: React.FC = () => {
                     <td className="py-2.5 px-3 font-mono text-slate-500 text-[11px]">{item.voltage}</td>
                     <td className="py-2.5 px-3 text-slate-600">
                       <div className="font-mono text-[11px]">{item.lat}, {item.lng}</div>
-                      <div className="font-mono text-[10px] text-slate-400">{item.poleId}</div>
+                      <div className="font-mono text-xs text-slate-400">{item.poleId}</div>
                     </td>
                     <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{item.fuse}</td>
                     <td className="py-2.5 px-3 text-center">
@@ -2097,8 +2139,8 @@ export const AdminView: React.FC = () => {
             <label className="p-8 border-2 border-dashed border-slate-300 hover:border-[#006948] rounded-xl flex flex-col items-center justify-center gap-2 cursor-pointer bg-slate-50 hover:bg-emerald-50/40 transition-colors text-center group">
               <UploadCloud className="w-10 h-10 text-[#006948] group-hover:scale-110 transition-transform" />
               <span className="text-sm font-bold text-slate-800">คลิกเลือกไฟล์ CSV หรือลากไฟล์มาวางที่นี่</span>
-              <span className="text-xs text-slate-500">รองรับไฟล์ .csv รายการหม้อแปลง กฟภ. (15 รายการของฟีดเดอร์ BGA02)</span>
-              <span className="text-[10px] text-emerald-700 font-medium bg-emerald-100/70 px-2 py-0.5 rounded-full mt-1">นำเข้าพิกัดและประมวลผลระบบอัตโนมัติ</span>
+              <span className="text-xs text-slate-500">รองรับไฟล์ .csv รายการหม้อแปลง กฟภ. (15 รายการของ BGA02)</span>
+              <span className="text-xs text-emerald-700 font-medium bg-emerald-100/70 px-2 py-0.5 rounded-full mt-1">นำเข้าพิกัดและประมวลผลระบบอัตโนมัติ</span>
               <input
                 type="file"
                 accept=".csv"

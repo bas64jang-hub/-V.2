@@ -28,10 +28,10 @@ def parse_line(line):
     pea_no = parts[0]
     kva = float(parts[1]) if parts[1] else 100.0
     phase = int(parts[2]) if parts[2] else 3
-    area_pea = parts[5] if len(parts) > 5 else 'กฟส.บ้านโฮ่ง'
+    area_pea = parts[5] if len(parts) > 5 else 'กฟภ.บ้านโฮ่ง'
     province = parts[6] if len(parts) > 6 else 'ลำพูน'
     feeder = parts[36] if len(parts) > 36 and parts[36] else ''
-    area_desc = f"{area_pea} จ.{province}" + (f" (ฟีดเดอร์ {feeder})" if feeder else "")
+    area_desc = f"{area_pea} จ.{province}" + (f" ({feeder})" if feeder else "")
     
     peak_pct = float(parts[17]) if len(parts) > 17 and parts[17] else 0.0
     load_pct = float(parts[38]) if len(parts) > 38 and parts[38] else peak_pct

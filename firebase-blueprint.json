@@ -24,7 +24,8 @@
         "note": { "type": "string" },
         "windingTemp": { "type": "number" },
         "oilLevel": { "type": "number" },
-        "altitude": { "type": "string" }
+        "altitude": { "type": "string" },
+        "customerCount": { "type": "number" }
       },
       "required": ["id", "name", "kva", "loadKva", "percent", "status"]
     },
@@ -59,7 +60,7 @@
     },
     "InspectionRecord": {
       "title": "InspectionRecord",
-      "description": "PEA Distribution Transformer Inspection and Testing Record Form ข-2 มป.11-ป.68",
+      "description": "PEA Distribution Transformer 19-Items Inspection and Maintenance Standard Form B.E. 2568",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -102,7 +103,7 @@
     },
     "QuickFieldLog": {
       "title": "QuickFieldLog",
-      "description": "Quick field measurements and values recorded by linemen and technicians",
+      "description": "Quick field measurements and values recorded by linemen and technicians with approval workflow and field photos",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -113,9 +114,15 @@
         "timestamp": { "type": "number" },
         "dateText": { "type": "string" },
         "engineerName": { "type": "string" },
-        "status": { "type": "string" }
+        "status": { "type": "string" },
+        "approvalStatus": { "type": "string" },
+        "approvedBy": { "type": "string" },
+        "approverRole": { "type": "string" },
+        "approvedAt": { "type": "string" },
+        "approvalNotes": { "type": "string" },
+        "publicBroadcast": { "type": "boolean" }
       },
-      "required": ["id", "targetType", "targetId", "timestamp", "engineerName", "status"]
+      "required": ["id", "targetType", "targetId", "timestamp", "engineerName", "status", "approvalStatus"]
     },
     "TransformerIncidentLog": {
       "title": "TransformerIncidentLog",
@@ -137,7 +144,14 @@
         "isFuseMatchOriginal": { "type": "boolean" },
         "verificationStatus": { "type": "string" },
         "futureActionNotice": { "type": "string" },
-        "status": { "type": "string" }
+        "status": { "type": "string" },
+        "isPowerOutage": { "type": "boolean" },
+        "outageCount": { "type": "number" },
+        "outageStartTime": { "type": "string" },
+        "outageEndDate": { "type": "string" },
+        "outageEndTime": { "type": "string" },
+        "outageDurationMinutes": { "type": "number" },
+        "affectedMetersCount": { "type": "number" }
       },
       "required": ["id", "transformerId", "incidentDate", "linemanName", "newFuseInstalled", "status"]
     }
@@ -157,7 +171,7 @@
     },
     "/inspections/{inspectionId}": {
       "schema": "InspectionRecord",
-      "description": "PEA distribution transformer inspection and testing reports Form ข-2 มป.11-ป.68"
+      "description": "PEA distribution transformer 19-items inspection and maintenance reports Standard Form B.E. 2568"
     },
     "/lineCutoutRecords/{recordId}": {
       "schema": "LineCutoutRecord",

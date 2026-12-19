@@ -14,7 +14,7 @@ export interface FuseMatchResult {
   deviationNote?: string;
 }
 
-// รายการขนาดฟิวส์ลิงค์มาตรฐาน กฟภ. (Type T / Type K)
+// รายการขนาดฟิวส์ลิงก์มาตรฐาน กฟภ. (Type T / Type K)
 export const PEA_STANDARD_FUSE_OPTIONS = [
   '1T',
   '2T',
@@ -41,7 +41,7 @@ export const INCIDENT_CAUSE_OPTIONS: { id: IncidentCause; label: string; descrip
   {
     id: 'fuse_blown_lightning',
     label: '⚡ ฟ้าผ่า / เสิร์จแรงดันเกิน (Lightning / Overvoltage Surge)',
-    description: 'เกิดฟ้าผ่าในบริเวณใกล้เคียง มีคลื่นเสิร์จเข้าสู่ดรอปเอาท์คัทเอาท์ ทำให้ฟิวส์ลิงค์ละลายขาด',
+    description: 'เกิดฟ้าผ่าในบริเวณใกล้เคียง มีคลื่นเสิร์จเข้าสู่ดรอปเอาต์คัตเอาต์ ทำให้ฟิวส์ลิงก์ละลายขาด',
   },
   {
     id: 'fuse_blown_overload',
@@ -56,12 +56,12 @@ export const INCIDENT_CAUSE_OPTIONS: { id: IncidentCause; label: string; descrip
   {
     id: 'fuse_blown_animal',
     label: '🐿️ สัตว์แตะสายไฟ / บุชชิ่ง (Animal Contact)',
-    description: 'งู นก กระรอก หรือสัตว์เลื้อยคลานสัมผัสขั้วบุชชิ่งแรงสูงหรือดรอปเอาท์',
+    description: 'งู นก กระรอก หรือสัตว์เลื้อยคลานสัมผัสขั้วบุชชิ่งแรงสูงหรือดรอปเอาต์',
   },
   {
     id: 'fuse_aged',
     label: '⏳ ฟิวส์เสื่อมสภาพตามอายุการใช้งาน (Aging / Fatigue)',
-    description: 'ฟิวส์ลิงค์ผ่านการใช้งานมายาวนาน โดนความร้อนและสภาพอากาศสะสมจนขาดเอง',
+    description: 'ฟิวส์ลิงก์ผ่านการใช้งานมายาวนาน โดนความร้อนและสภาพอากาศสะสมจนขาดเอง',
   },
   {
     id: 'short_circuit_lv',

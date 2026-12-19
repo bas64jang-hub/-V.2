@@ -4,8 +4,8 @@ export interface LineCutout {
   id: string; // e.g. "BGA02VF-158"
   name: string; // e.g. "อุปกรณ์ป้องกันแรงสูง BGA02VF-158 (สายแยกห้วยกาน)"
   poleId: string; // e.g. "1000001430"
-  feeder: string; // e.g. "ฟีดเดอร์ BGA02"
-  area: string; // e.g. "กฟส.บ้านโฮ่ง จ.ลำพูน"
+  feeder: string; // e.g. "BGA02"
+  area: string; // e.g. "กฟภ.บ้านโฮ่ง จ.ลำพูน"
   voltage: number; // 22 or 33 (kV)
   installedFuse: string; // e.g. "25T"
   fuseType: 'T' | 'K';
@@ -46,6 +46,18 @@ export interface LineCutoutRecord {
   notes?: string;
 }
 
+export type PhotoCategory = 'meter' | 'transformer' | 'fuse_bushing' | 'nameplate' | 'defect' | 'other';
+
+export interface FieldPhoto {
+  id: string;
+  url: string; // Base64 data URL or asset URL
+  name?: string;
+  caption?: string;
+  category?: PhotoCategory;
+  timestamp: number;
+  uploadedBy?: string;
+}
+
 export interface QuickFieldLog {
   id: string;
   targetType: 'transformer' | 'linecutout';
@@ -68,6 +80,20 @@ export interface QuickFieldLog {
   installedFuse?: string;
   status: OperationalStatus;
   notes?: string;
+  
+  // Real Field Photos (รูปภาพหน้างานจริงช่วงบันทึกผล)
+  images?: FieldPhoto[];
+  
+  // Approval Workflow (การอนุมัติโดยผู้สังเกตการณ์ที่น่าเชื่อถือ หรือ ผู้ดูแลระบบ)
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  approvedBy?: string;
+  approverRole?: string; // เช่น 'ผู้ดูแลระบบ (Admin)' | 'ผู้สังเกตการณ์ที่น่าเชื่อถือ (Certified Observer)'
+  approvedAt?: string;
+  approvalNotes?: string;
+  
+  // Public Live Broadcast Alert (แสดงการแจ้งเตือนสาธารณะเมื่อผู้ดูแลระบบอนุมัติแล้ว)
+  publicBroadcast?: boolean;
+  broadcastAt?: string;
 }
 
 export interface Transformer {
@@ -118,6 +144,13 @@ export interface Transformer {
   unbalancePercent?: number;
   complianceStatus?: 'pass' | 'warning' | 'fail';
   recommendation?: string;
+  // จำนวนผู้ใช้ไฟฟ้าที่จ่ายผ่านหม้อแปลงนี้ (ราย) — เว้นว่างไว้ให้ผู้ใช้บันทึกเอง
+  customerCount?: number;
+  // สถิติเหตุการณ์ไฟฟ้าดับ (Power Outage Metrics)
+  outageCount?: number; // จำนวนครั้งที่ไฟดับสะสม (ครั้ง)
+  totalOutageMinutes?: number; // ระยะเวลาไฟดับรวมสะสม (นาที)
+  lastOutageDate?: string; // วันที่ไฟดับล่าสุด
+  lastOutageDurationMinutes?: number; // ระยะเวลาไฟดับครั้งล่าสุด (นาที)
 }
 
 export type UserRole = 'guest' | 'admin' | 'superadmin';
@@ -161,7 +194,7 @@ export interface PeaMatrixRow {
   note: string;
 }
 
-export type NavTab = 'landing' | 'dashboard' | 'detail' | 'linecutout' | 'calculator' | 'admin' | 'inspection' | 'incidents';
+export type NavTab = 'landing' | 'dashboard' | 'detail' | 'linecutout' | 'calculator' | 'admin' | 'inspection' | 'incidents' | 'reliability';
 
 export type InspectionStatus = 'pass' | 'warning' | 'corrective' | 'segregate';
 
@@ -275,14 +308,45 @@ export interface LoadMeasurement {
   loadPercent?: number;
 }
 
+export interface PeaMaintenanceReportItem {
+  id: number; // 1 to 19
+  itemTitle: string;
+  standardSpec: string;
+  standardRef?: string;
+  subRows?: {
+    key: string;
+    label: string;
+    standardSpec: string;
+    inspectedValue: string;
+    inspectStatus: 'OK' | 'NO' | '-';
+    correctiveAction: string;
+    correctiveStatus: 'OK' | 'NO' | '-';
+    notes?: string;
+  }[];
+  inspectedValue: string;
+  inspectStatus: 'OK' | 'NO' | '-';
+  correctiveAction: string;
+  correctiveStatus: 'OK' | 'NO' | '-';
+  notes?: string;
+}
+
+export interface VoltageCurrentMeasurement {
+  vAn?: number;
+  vBn?: number;
+  vCn?: number;
+  iA?: number;
+  iB?: number;
+  iC?: number;
+}
+
 export interface InspectionRecord {
   id: string; // e.g. "INS-2025-001" or timestamp
-  docNumber: string; // Form number: "ข-2 มป.11-ป.68"
+  docNumber: string; // Form number: "แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง"
   transformerId: string; // e.g. "TR41-001773"
   transformerName: string;
   poleId: string;
   feeder: string;
-  substationArea: string; // e.g. "กฟส.บ้านโฮ่ง จ.ลำพูน"
+  substationArea: string; // e.g. "กฟภ.บ้านโฮ่ง จ.ลำพูน"
   brand: string;
   serialNo: string;
   ratedKva: number;
@@ -291,15 +355,29 @@ export interface InspectionRecord {
   phase: string; // '3 Phase 4 Wires' | '1 Phase 3 Wires' | '1 Phase 2 Wires'
   vectorGroup: string; // 'Dyn11' | 'Ynd11' | 'I0'
   impedanceZPercent?: number;
-  tapPosition: string; // e.g. '3 (0%)'
+  tapPosition: string; // e.g. 'Tap 5' or '3 (0%)'
   mfgYear?: string;
+  
+  // Official PEA Form Header Data (แบบฟอร์มผลการตรวจสอบและบำรุงรักษาหม้อแปลง)
+  projectName?: string; // โครงการ
+  customerLocation?: string; // สถานที่ เช่น "ธนาคารกรุงไทยสาขาบ้านโฮ่ง"
+  peaNo?: string; // เช่น "PEA.56-114817"
+  installedLocation?: string; // สถานที่ติดตั้ง เช่น "ภายในโรงเรียนบ้านโฮ่งรัตนวิทยา"
+  oilVolumeLiters?: number; // ปริมาณน้ำมัน (ลิตร) เช่น 170
+  totalWeightKg?: number; // น้ำหนักรวม (กก.) เช่น 505
   
   inspectionDate: string; // YYYY-MM-DD
   inspectionTime?: string; // HH:MM
   purpose: 'routine_pm' | 'pre_commission' | 'post_fault' | 'segregation_repair';
   purposeDetail?: string;
   
-  // Test Sections
+  // 19 Official Maintenance Checklist Items
+  maintenanceItems?: PeaMaintenanceReportItem[];
+  voltageCurrentMeasurements?: VoltageCurrentMeasurement;
+  finalInspectionVerdict?: 'pass' | 'fail'; // ผลการตรวจสอบ: ผ่าน / ไม่ผ่าน
+  generalNotes?: string; // หมายเหตุ: ปกติ
+  
+  // Test Sections (Compatible with detailed test benches)
   visualChecks: VisualCheckItem[];
   insulationTest: InsulationResistance;
   oilTest: OilTestBdv;
@@ -313,6 +391,9 @@ export interface InspectionRecord {
   // Physical Tank Check
   tankDamaged?: boolean;
   tankDamageNotes?: string;
+
+  // Real Field Photos (รูปภาพหน้างานจริงช่วงบันทึกผล)
+  fieldPhotos?: FieldPhoto[];
 
   // Evaluation & Action
   overallResult: InspectionStatus;
@@ -329,6 +410,14 @@ export interface InspectionRecord {
   approverName: string;
   approverPosition: string;
   approvedDate?: string;
+
+  // Official Form Signatures (PEA & Customer)
+  testedByCompany?: string; // "PROVINCIAL ELECTRICITY AUTHORITY"
+  testedByName?: string;
+  testedBySignDate?: string;
+  acceptedByCustomer?: string; // e.g. "ธนาคารกรุงไทยสาขาบ้านโฮ่ง"
+  acceptedByName?: string;
+  acceptedBySignDate?: string;
   
   createdAt: number;
   updatedAt: number;
@@ -406,6 +495,16 @@ export interface TransformerIncidentLog {
   loadAmpAfter?: number;
   voltageAfter?: number;
   status: IncidentResolutionStatus;
+
+  // ข้อมูลเหตุการณ์ไฟฟ้าดับ (Power Outage Event, Count & Duration)
+  isPowerOutage?: boolean; // มีเหตุการณ์ไฟฟ้าดับหรือไม่
+  outageCount?: number; // จำนวนครั้งที่ไฟดับในเหตุการณ์นี้ (เช่น 1 ครั้ง)
+  outageStartTime?: string; // เวลาเริ่มไฟฟ้าดับ (เช่น "21:45")
+  outageEndDate?: string; // วันที่จ่ายไฟคืนระบบ (YYYY-MM-DD กรณีข้ามวัน)
+  outageEndTime?: string; // เวลาจ่ายไฟคืนระบบ (เช่น "23:15")
+  outageDurationMinutes?: number; // ระยะเวลาไฟดับรวม (นาที เช่น 90)
+  affectedMetersCount?: number; // จำนวนผู้ใช้ไฟ/มิเตอร์ที่ได้รับผลกระทบ
+  outageCategory?: 'fuse_trip' | 'emergency_cutoff' | 'weather_storm' | 'equipment_failure' | 'other';
   
   notes?: string;
   createdAt: number;

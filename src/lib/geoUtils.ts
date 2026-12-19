@@ -60,7 +60,7 @@ export function getTravelEstimate(distanceKm: number): string {
 export const DEMO_BAN_HONG_COORDS = {
   lat: 18.3312,
   lng: 98.7708,
-  name: 'กฟส.บ้านโฮ่ง / โรงเรียนบ้านน้ำเพอะพะ (จุดสาธิตหน้างาน)',
+  name: 'กฟภ.บ้านโฮ่ง / โรงเรียนบ้านน้ำเพอะพะ (จุดสาธิตหน้างาน)',
 };
 
 /**

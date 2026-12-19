@@ -143,14 +143,14 @@ export const FuseCalculatorView: React.FC = () => {
       {/* Page Header */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-semibold text-slate-500 mb-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-xs font-semibold text-slate-500 mb-1">
             <span>หน้าหลัก</span>
             <span>/</span>
             <span className="text-[#006948] truncate">โปรแกรมคำนวณขนาดฟิวส์ป้องกันหม้อแปลง (กฟภ.)</span>
           </div>
           <h1 className="text-base sm:text-2xl font-bold text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
             <span>โปรแกรมคำนวณขนาดฟิวส์ป้องกันหม้อแปลงไฟฟ้า (กฟภ.)</span>
-            <span className="text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#006948] border border-emerald-200 shrink-0">
+            <span className="text-xs sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#006948] border border-emerald-200 shrink-0">
               PEA &amp; IEEE C37.42
             </span>
           </h1>
@@ -181,7 +181,7 @@ export const FuseCalculatorView: React.FC = () => {
                 ข้อมูลพารามิเตอร์หม้อแปลงไฟฟ้า
               </h2>
             </div>
-            <span className="text-[10px] font-mono text-slate-500">กรอกเพื่อคำนวณอัตโนมัติ</span>
+            <span className="text-xs font-mono text-slate-500">กรอกเพื่อคำนวณอัตโนมัติ</span>
           </div>
 
           {/* Parameter 1: kVA Presets & Input */}
@@ -257,7 +257,7 @@ export const FuseCalculatorView: React.FC = () => {
                     title={p.desc}
                   >
                     <span className="font-mono font-bold text-xs">{p.label}</span>
-                    <span className={`text-[9px] truncate max-w-full font-normal ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
+                    <span className={`text-xs truncate max-w-full font-normal ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
                       {p.desc.split(' ')[0]}
                     </span>
                   </button>
@@ -302,7 +302,7 @@ export const FuseCalculatorView: React.FC = () => {
               >
                 <span className={`w-2 h-2 rounded-full ${secVoltage === 400 ? 'bg-white' : 'bg-[#006948]'}`}></span>
                 <span className="font-mono font-bold text-xs sm:text-sm">400 / 230 V</span>
-                <span className={`text-[10px] hidden sm:inline ${secVoltage === 400 ? 'text-emerald-100' : 'text-slate-400'}`}>
+                <span className={`text-xs hidden sm:inline ${secVoltage === 400 ? 'text-emerald-100' : 'text-slate-400'}`}>
                   (มาตรฐาน กฟภ.)
                 </span>
               </button>
@@ -318,7 +318,7 @@ export const FuseCalculatorView: React.FC = () => {
               >
                 <span className={`w-2 h-2 rounded-full ${secVoltage === 380 ? 'bg-white' : 'bg-[#006948]'}`}></span>
                 <span className="font-mono font-bold text-xs sm:text-sm">380 / 220 V</span>
-                <span className={`text-[10px] hidden sm:inline ${secVoltage === 380 ? 'text-emerald-100' : 'text-slate-400'}`}>
+                <span className={`text-xs hidden sm:inline ${secVoltage === 380 ? 'text-emerald-100' : 'text-slate-400'}`}>
                   (ระบบดั้งเดิม)
                 </span>
               </button>
@@ -370,12 +370,12 @@ export const FuseCalculatorView: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-500">เกณฑ์ กฟภ. แนะนำ 2.0x - 2.5x ป้องกัน Inrush ทริป</p>
+              <p className="text-xs text-slate-500">เกณฑ์ กฟภ. แนะนำ 2.0x - 2.5x ป้องกัน Inrush ทริป</p>
             </div>
 
             {/* Fuse Link Type */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-800">ชนิดฟิวส์ลิงค์ (Fuse Link Type)</label>
+              <label className="text-xs font-bold text-slate-800">ชนิดฟิวส์ลิงก์ (Fuse Link Type)</label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -400,7 +400,7 @@ export const FuseCalculatorView: React.FC = () => {
                   Type T (ขาดช้า - Slow)
                 </button>
               </div>
-              <p className="text-[10px] text-slate-500">กฟภ. นิยมใช้ Type T ทนกระแสกระชากได้เสถียรกว่า</p>
+              <p className="text-xs text-slate-500">กฟภ. นิยมใช้ Type T ทนกระแสกระชากได้เสถียรกว่า</p>
             </div>
           </div>
         </div>
@@ -502,7 +502,7 @@ export const FuseCalculatorView: React.FC = () => {
               <span>ตารางมาตรฐานขนาดฟิวส์ กฟภ. ฉบับทางการ (PEA Fuse Selection Matrix)</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              ตารางเทียบพิกัดหม้อแปลง 3 เฟส กับขนาดฟิวส์ลิงค์มาตรฐาน กฟภ. (แถบสีเขียวคือพิกัด {kva} kVA ที่กำลังคำนวณ)
+              ตารางเทียบพิกัดหม้อแปลง 3 เฟส กับขนาดฟิวส์ลิงก์มาตรฐาน กฟภ. (แถบสีเขียวคือพิกัด {kva} kVA ที่กำลังคำนวณ)
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#006948]">
