@@ -1446,7 +1446,7 @@ export const TransformerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
 
     // Check password if set on account
-    if (account.pass && pass && account.pass !== pass) {
+    if (account.pass && account.pass !== pass) {
       showToast('รหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'AUTH_ERROR', 'error');
       return { success: false, message: 'รหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', account };
     }

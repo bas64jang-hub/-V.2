@@ -4,7 +4,6 @@ import {
   X,
   Lock,
   UserCheck,
-  ShieldCheck,
   Key,
   Eye,
   EyeOff,
@@ -21,67 +20,62 @@ interface AuthLoginModalProps {
 export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
   isOpen,
   onClose,
-  initialRole = 'admin',
   onSuccess,
 }) => {
-  const { login, loginWithGoogle, switchRole, setActiveTab, showToast } = useTransformers();
+  const { login, logout, userRole, setActiveTab, showToast } = useTransformers();
 
-  const [selectedRole, setSelectedRole] = useState<'admin' | 'superadmin'>(initialRole);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    setSelectedRole(initialRole);
     setUsername('');
     setPassword('');
     setShowPassword(false);
-  }, [initialRole, isOpen]);
+    setErrorMessage('');
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSelectRole = (role: 'admin' | 'superadmin') => {
-    setSelectedRole(role);
-    setUsername('');
-    setPassword('');
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanUser = username.trim();
+    if (!cleanUser || !password) {
+      setErrorMessage('กรุณากรอกชื่อผู้ใช้งานและรหัสผ่านให้ครบถ้วน');
+      return;
+    }
+
     setIsSubmitting(true);
+    setErrorMessage('');
 
     try {
-      const res = login(username, password);
+      const res = login(cleanUser, password);
       if (res.success) {
+        const isSuper =
+          cleanUser.toLowerCase() === 'super9955' ||
+          res.account?.role === 'Super Administrator';
         showToast(
-          `เข้าสู่ระบบในฐานะ${selectedRole === 'superadmin' ? 'ซูเปอร์แอดมิน' : 'ผู้ดูแลระบบ'}สำเร็จ`,
+          `เข้าสู่ระบบในฐานะ${isSuper ? 'ซูเปอร์แอดมิน' : 'ผู้ดูแลระบบ'}สำเร็จ`,
           'LOGIN_SUCCESS',
           'success'
         );
         onSuccess?.();
         onClose();
+      } else {
+        setErrorMessage(res.message || 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleQuickLogin = (role: 'admin' | 'superadmin') => {
-    switchRole(role);
-    showToast(
-      `เข้าสู่ระบบในฐานะ${role === 'superadmin' ? 'ซูเปอร์แอดมิน' : 'ผู้ดูแลระบบ'}เรียบร้อย`,
-      'LOGIN_SUCCESS',
-      'success'
-    );
-    onSuccess?.();
-    onClose();
-  };
-
-  const handleGoogleLogin = () => {
-    loginWithGoogle('admin.pea@pea.co.th', 'วิศวกร กฟภ. (Admin SSO)');
-    showToast('เข้าสู่ระบบด้วยบัญชี Google สำเร็จ', 'LOGIN_SUCCESS', 'success');
-    onSuccess?.();
+  const handleLogout = () => {
+    logout();
+    setUsername('');
+    setPassword('');
+    setErrorMessage('');
     onClose();
   };
 
@@ -96,13 +90,13 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+        className="bg-white w-full max-w-md max-h-[92dvh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Header */}
-        <div className="bg-white px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div className="bg-white px-5 sm:px-6 py-4 sm:py-5 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#006948] shrink-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#006948] shrink-0">
               <Lock className="w-5 h-5" />
             </div>
             <div>
@@ -126,41 +120,7 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-6 flex flex-col gap-5">
-          {/* Role Mode Selector */}
-          <div>
-            <label className="text-sm font-semibold text-slate-700 block mb-2">
-              เลือกบทบาทผู้ใช้งาน
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => handleSelectRole('admin')}
-                className={`py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-h-[42px] ${
-                  selectedRole === 'admin'
-                    ? 'bg-white text-[#006948] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>แอดมิน</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectRole('superadmin')}
-                className={`py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-h-[42px] ${
-                  selectedRole === 'superadmin'
-                    ? 'bg-slate-900 text-amber-300 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
-                <span>ซูเปอร์แอดมิน</span>
-              </button>
-            </div>
-          </div>
-
+        <div className="p-5 sm:p-6 flex flex-col gap-5 overflow-y-auto">
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="space-y-1.5">
@@ -174,7 +134,10 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
                   required
                   autoComplete="username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
                   placeholder="ระบุชื่อผู้ใช้งานหรือรหัสพนักงาน"
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                 />
@@ -190,8 +153,12 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
                   placeholder="กรอกรหัสผ่าน"
                   className="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#006948] focus:ring-2 focus:ring-emerald-600/15"
                 />
@@ -206,80 +173,38 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
               </div>
             </div>
 
+            {errorMessage && (
+              <div
+                role="alert"
+                className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-medium text-rose-700"
+              >
+                {errorMessage}
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 px-4 bg-[#006948] hover:bg-[#005238] text-white rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[44px] mt-1"
+              disabled={isSubmitting || !username.trim() || !password}
+              className="w-full py-2.5 px-4 bg-[#006948] hover:bg-[#005238] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[44px] mt-1"
             >
               <Lock className="w-4 h-4" />
               <span>เข้าสู่ระบบ</span>
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-slate-200 w-full" />
-            <span className="bg-white px-3 text-xs text-slate-500 absolute">
-              หรือเข้าสู่ระบบด่วน
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
+          {userRole !== 'guest' && (
             <button
               type="button"
-              onClick={() => handleQuickLogin('admin')}
-              className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-left transition-colors cursor-pointer"
+              onClick={handleLogout}
+              className="w-full py-2.5 px-4 border border-rose-200 bg-rose-50/70 hover:bg-rose-50 text-rose-700 rounded-xl text-sm font-semibold transition-colors cursor-pointer min-h-[42px]"
             >
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#006948]">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>แอดมิน</span>
-              </div>
-              <span className="text-xs text-slate-600 block mt-0.5">เข้าใช้งานทันที</span>
+              ออกจากระบบ
             </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('superadmin')}
-              className="p-3 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-left transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-300">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>ซูเปอร์แอดมิน</span>
-              </div>
-              <span className="text-xs text-slate-300 block mt-0.5">เข้าใช้งานทันที</span>
-            </button>
-          </div>
-
-          {/* Google SSO Login */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            className="w-full py-2.5 px-4 border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-sm font-medium flex items-center justify-center gap-2.5 transition-colors cursor-pointer min-h-[44px]"
-          >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>เข้าสู่ระบบด้วยบัญชี Google</span>
-          </button>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex items-center justify-between gap-2">
+        <div className="bg-slate-50 px-5 sm:px-6 py-3.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={handleGoToAdminTab}
